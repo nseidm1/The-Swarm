@@ -4442,11 +4442,12 @@ def spec_panel(d):
     proof of where it stands against its target."""
     sp = data.spec(d)
     t = sp["trainedAgainst"]
-    # ONLY A SwOA WITH PROOF GOES UPSTREAM (specs/): published from here, with its card
-    why_not = data.publishable(sp)
+    # ONLY A LINEUP THAT FINISHED A FULL PROOF RUN GOES UPSTREAM (specs/): written there when that run ends, or from here, with its
+    # card and the adapters it pins
+    why_not = data.publishable(sp, d["root"])
     pf = data.published_file(d["root"], sp)
     publish_button = ('<button class="btn top" id="spec-publish" type="button"%s>Publish to specs/</button>'
-                      % ((' disabled title="%s"' % e(why_not)) if why_not else ' title="Write the SwOA spec and its card to specs/, the one place training leaves something to commit"'))
+                      % ((' disabled title="%s"' % e(why_not)) if why_not else ' title="Write the SwOA spec, its card and the adapters it pins to specs/, the one place training leaves something to commit. A full proof run does this itself when it ends"'))
     published_line = ""
     if pf.exists():
         try:
@@ -6953,7 +6954,7 @@ def serve_state():
     return {"state": "on" if up else "starting", "url": url, "port": port}
 
 
-def serve_chip():
+def serve_chip(d=None):
     """The button that serves the module, left of the SwOA spec: off, it starts it; on, it shows the address to connect to
     and stops it. While the models load it says so and cannot be pressed."""
     sv = serve_state()
@@ -6962,9 +6963,16 @@ def serve_chip():
         # (a serving that ended on an error: the page's snackbar reads out why, once; failed_line)
         why = job_failure("serve")
         failed = ('<span hidden data-failed="%s" data-why="%s"></span>' % (e("serve %s" % (_job_state("serve") or {}).get("at", "")), e("The module is not served: " + why))) if why else ""
-        return ('<button class="specbtn serve" id="serve-toggle" type="button" data-on="0"%s>Serve the module</button>%s'
-                % ((' disabled title="Wait for %s to end, or stop it: each needs the models to itself"' % e(held)) if held
-                   else ' title="Start the module as one chat model at an address on this machine, for a program or a harness to connect to"', failed))
+        # WHICH ARRANGEMENT THE PRESS LOADS (data.serves; bin/published.mjs decides it): said on the button, so that a person on
+        # a fresh clone knows it loads the trained swarm that was measured, and one who has neither knows it is untrained
+        sv_ = data.serves(ARGS.root, d or data.load(ARGS.root))
+        what = {"learned": ("trained here", "It is served as this machine trained it."),
+                "published": ("trained", "It is served as the published SwOA describes it (specs/%s.swoa.json): the trained swarm that a full proof run measured%s."
+                              % (sv_.get("name", ""), (" against " + sv_["target"]) if sv_.get("target") else "")),
+                "start": ("untrained", "This lineup has not been trained here and no SwOA is published for it: it is served as every swarm starts.")}[sv_["from"]]
+        return ('<button class="specbtn serve" id="serve-toggle" type="button" data-on="0" data-from="%s"%s>Serve the module<span>%s</span></button>%s'
+                % (e(sv_["from"]), (' disabled title="Wait for %s to end, or stop it: each needs the models to itself"' % e(held)) if held
+                   else ' title="Start the module as one chat model at an address on this machine, for a program or a harness to connect to. %s"' % e(what[1]), e(what[0]), failed))
     if sv["state"] == "starting":
         return '<button class="specbtn serve starting" id="serve-toggle" type="button" data-on="1" title="What the lineup needs is made ready, then its small models load. Press to stop">Starting the module<span>stop</span></button>'
     return ('<span class="serveurl" id="serve-url" title="Connect a program or a harness here: an OpenAI-style chat endpoint, one model, the-swarm. Press to copy">%s</span>'
@@ -6983,7 +6991,7 @@ def serve_start():
 def chips(d):
     """Beside the title: which pass it is, how far toward parity, and the way in to the SwOA spec (with how many kept changes its
     arrangement carries now: data.learned_live). Read again while a pass runs."""
-    out = [serve_chip()]
+    out = [serve_chip(d)]
     live = data.learned_live(d["learned"])
     out.append('<button class="specbtn" id="spec-open" type="button" title="The SwOA spec: the swarm module as it stands, what tunes it, and the proof">SwOA spec%s</button>'
                % (("<span>%d learned</span>" % live) if live else ""))
@@ -7350,18 +7358,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/spec/publish":
             # A SwOA, WRITTEN WHERE IT IS COMMITTED (specs/<name>.swoa.json, and its card specs/<name>.swoa.md; docs/swoa.md).
             # Refused without proof: what training leaves on the way stays on this machine
-            d = data.load(ARGS.root)
-            sp = data.spec(d)
-            why_not = data.publishable(sp)
-            if why_not:
-                return self._send(why_not, 409, "text/plain; charset=utf-8")
-            f = data.published_file(ARGS.root, sp)
-            f.parent.mkdir(parents=True, exist_ok=True)
-            for target, text in ((f, data.published_text(sp)), (data.card_file(ARGS.root, sp), data.swoa_card(sp))):
-                tmp = target.with_name(target.name + ".tmp")
-                tmp.write_text(text)
-                tmp.replace(target)
-            return self._send(spec_panel(d))
+            # (and unless its whole run was a full proof run that finished; with it go the adapters it pins: data.publish)
+            got = data.publish(ARGS.root)
+            if not got["ok"]:
+                return self._send(got["why"], 409, "text/plain; charset=utf-8")
+            return self._send(spec_panel(data.load(ARGS.root)))
         if path == "/steer":
             # what a person asks the plan to do: written to this configuration's steering record, which the trainers read when a
             # plan is written and when a step that measures moves begins. Allowed while a session runs

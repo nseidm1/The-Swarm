@@ -6,6 +6,16 @@ What changed, for a person deciding whether to update. Newest first. Versions fo
 
 The first version.
 
+- **A fresh clone serves the trained swarm** (2026-11-29). Serve the module served the lineup as this machine had
+  trained it, so on a fresh clone it served the untrained arrangement even where a proven SwOA for that lineup was in
+  `specs/`. It now serves the published SwOA where this machine has not trained the lineup, and the button says which
+  it will load: trained here, trained (published), or untrained.
+- **Only a lineup that finished a full proof run is published, and its adapters go with it** (2026-11-29). A SwOA
+  could be published after any proof-size evaluation, and the adapters it pinned stayed on the machine that made them:
+  a clone had a spec it could not serve. Publishing now needs the whole run to have ended as a proof run of every body
+  of work that trains every class, with both evaluations done; such a run writes the SwOA to `specs/` when it ends, with
+  its card and its adapters beside it (`<name>.swoa.adapters/`). `python3 ui/publish.py` does the same from a terminal.
+  Nothing is committed for you.
 - **The Evaluate card no longer shows boxes that choose nothing** (2026-11-29). Its boxes for which bodies of work
   and which harnesses to ask belonged to the card's own Evaluate button. That button went when the Run card became the
   one that starts and stops, and the whole run asks every test; the boxes stayed, steered nothing, and read as if the

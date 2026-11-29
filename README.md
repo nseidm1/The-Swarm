@@ -45,7 +45,9 @@ python3 ui/swarm_ui.py
 Open `http://127.0.0.1:8787`, and:
 
 1. **Choose the models** at the top. One small model can fill every place, or several can share them.
-2. **Press Serve the module** to use the swarm from any program.
+2. **Press Serve the module** to use the swarm from any program. The button says what it will load: **trained** where a
+   proven SwOA is published for the lineup you chose ([specs/](specs/README.md)), so you get the swarm that was trained
+   and measured without training it yourself; **untrained** where none is.
 3. **Press Start** under **Run Intelligence Training** to measure it, train it, and measure it again.
 
 Nothing else is installed by hand. What the models need is fetched the first time it is needed, a bar at the foot of the

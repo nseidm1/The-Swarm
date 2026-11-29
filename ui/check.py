@@ -1011,15 +1011,16 @@ with tempfile.TemporaryDirectory() as tmp:
     short_none = not pf.exists()
     foreign_code = pub({})[0]
     was_pub = data.publishable
-    data.publishable = lambda sp_: ""
+    data.publishable = lambda sp_, root_=None: ""
     ok_code, ok_html = pub()
     data.publishable = was_pub
     written = json.loads(pf.read_text()) if pf.exists() else {}
     cf = data.card_file(root, spec)
     card = cf.read_text() if cf.exists() else ""
     check("only a SwOA with proof is published to specs/: without proof the button is greyed out saying why and a request is refused, writing nothing; with it it writes specs/<name>.swoa.json whole, without the pass in hand, and its SwOA card specs/<name>.swoa.md, and the dialog then says where it is; a request not from the page is refused",
-          'id="spec-publish"' in sp and ("Only a SwOA with proof is published" in sp) == (not spec["proof"]["proven"])
-          and short_code == 409 and "Only a SwOA with proof is published" in short_said and short_none and foreign_code == 403
+          # (a lineup with no finished full proof run: that is said first, on the button and in the refusal)
+          'id="spec-publish"' in sp and "Only a lineup that has finished a full proof run is published" in sp
+          and short_code == 409 and "Only a lineup that has finished a full proof run is published" in short_said and short_none and foreign_code == 403
           and ok_code == 200 and pf.name == d["key"] + ".swoa.json" and written.get("swoa", {}).get("recipeSha256") == spec["swoa"]["recipeSha256"] and "inProgress" not in written
           and cf.name == d["key"] + ".swoa.md" and card.startswith('---\nlibrary_name: "the-swarm"\n') and ("swoa_sha256: \"%s\"" % spec["swoa"]["recipeSha256"]) in card and "model-index:" in card
           and "Published as <code>specs/%s</code>" % pf.name in ok_html, [short_code, short_said[:80], foreign_code, ok_code])
@@ -1063,6 +1064,62 @@ with tempfile.TemporaryDirectory() as tmp:
           and by["mbpp"]["proof"] is False and proof["proven"] == 1 and by["ifeval"]["harness"] == {"name": "lm-evaluation-harness", "version": "0.4.13"}
           and data.publishable({"proof": proof}) == "" and "Only a SwOA with proof is published" in data.publishable({"proof": {"results": [by["mbpp"]], "proven": 0}})
           and [x["task"] for x in data.swoa_proof(pd, "A", {"a": {"file": "x"}})["results"]] == ["humaneval"], proof)
+    # ONLY A LINEUP THAT FINISHED A FULL PROOF RUN GOES UPSTREAM, WITH THE ADAPTERS IT PINS; AND A FRESH CLONE SERVES IT
+    # (data.full_proof_run, publishable, pinned_files, adapter_sources, adapters_dir, serves; training/run.sh; bin/serve.sh)
+    fp = Path(tmp) / "fullproof"
+    rd = fp / ".work" / "run" / "c--t" / "pass-1"
+    rd.mkdir(parents=True)
+    fp_none = data.full_proof_run(fp, "c--t")
+    done = "09:00:00 START 1-evaluate-as-configured\n10:00:00 END   1-evaluate-as-configured exit 0 60 min\n"
+    def _fp(asked, status):
+        (rd / "config").write_text(asked + "\n")
+        (rd / "status.txt").write_text(status)
+        return data.full_proof_run(fp, "c--t")
+    whole = done + "11:00:00 END   4-evaluate-trained exit 0 60 min\n11:00:00 DONE\n"
+    fp_small = _fp("c--t | --limit 20 | train classes", whole)
+    fp_items = _fp("c--t | --proof --items code | train classes", whole)
+    fp_classes = _fp("c--t | --proof | train classes (code)", whole)
+    fp_off = _fp("c--t | --proof | train off", done + "11:00:00 DONE\n")
+    fp_going = _fp("c--t | --proof | train classes", done + "10:30:00 START 3-train-classes\n")
+    fp_failed = _fp("c--t | --proof | train classes", done + "11:00:00 END   4-evaluate-trained exit 1 60 min\n11:00:00 DONE\n")
+    # (a step done again after it failed: the last time it ended is the one read)
+    fp_again = _fp("c--t | --proof | train classes", done + "11:00:00 END   4-evaluate-trained exit 1 5 min\n12:00:00 END   4-evaluate-trained exit 0 60 min\n12:00:00 DONE\n")
+    fp_ok = _fp("c--t | --proof | train classes", whole)
+    _name = {"swoa": {"name": "c--t"}}
+    import hashlib as _hl
+    lib = fp / ".work" / "library" / "adapters" / "t" / "M"
+    made_ = {"plain.gguf": b"aaa", "draft/d.gguf": b"bbbb", "mix/n1/z.gguf": b"ccccc", "mix/n1/like.json": b"{}", "other/same-size.gguf": b"xxx"}
+    for rel, raw in made_.items():
+        (lib / rel).parent.mkdir(parents=True, exist_ok=True)
+        (lib / rel).write_bytes(raw)
+    _h = lambda raw: _hl.sha256(raw).hexdigest()  # noqa: E731
+    _pin = lambda f, raw: {"file": f, "sha256": _h(raw), "bytes": len(raw)}  # noqa: E731
+    sp_ad = dict(_name, recipe={"adapters": {"a": _pin("plain.gguf", b"aaa"),
+                                              "b": {"roles": {"draft": _pin("draft/d.gguf", b"bbbb")},
+                                                    "named": {"n1": dict(_pin("mix/n1/z.gguf", b"ccccc"), like=_pin("mix/n1/like.json", b"{}"))}}}})
+    pins_ = data.pinned_files(sp_ad)
+    src_ = data.adapter_sources(fp, "t", pins_)
+    gone_ = data.adapter_sources(fp, "t", [_pin("lost.gguf", b"zzz")])
+    (fp / "specs").mkdir()
+    for nm, at in (("c--t", "2026-01-02"), ("c--u", "2026-03-01"), ("x--t", "2026-05-01")):
+        (fp / "specs" / (nm + ".swoa.json")).write_text(json.dumps({"swoa": {"name": nm, "writtenAt": at}, "proof": {"proven": 3}, "target": {"name": "Big"}}))
+    _rsh = (Path(swarm_ui.__file__).resolve().parent.parent / "training" / "run.sh").read_text()
+    _ssh = (Path(swarm_ui.__file__).resolve().parent.parent / "bin" / "serve.sh").read_text()
+    check("only a lineup that finished a full proof run goes upstream: its whole run asked for as a proof run of every body of work that trains every class, ended, with the module as configured and the trained module both evaluated (a smaller run, one of some bodies of work or some classes, one that did not train, one still going and one whose trained evaluation failed are each refused, saying which); such a run publishes when it ends, and a check's run never does; with the spec go the adapters it pins, each found on this machine by its SHA-256 and written beside the spec where a swarm built from it looks; and Serve the module says what it will load: what this machine trained, else the SwOA published for the lineup (the configured larger model's first, else the newest), else the arrangement every swarm starts from",
+          "has finished a full proof run" in fp_none and "was not a proof run of every body of work that trains every class" in fp_small and fp_items == fp_small and fp_classes == fp_small and fp_off == fp_small
+          and "has not finished" in fp_going and "the trained module was not evaluated" in fp_failed and fp_again == "" and fp_ok == ""
+          and data.publishable(dict(_name, proof={"proven": 1}), fp) == "" and "Only a SwOA with proof is published" in data.publishable(dict(_name, proof={"proven": 0}), fp)
+          and "full proof run" in data.publishable(dict({"swoa": {"name": "other--t"}}, proof={"proven": 1}), fp) and data.publishable({"proof": {"proven": 1}}) == ""
+          and [p_["file"] for p_ in pins_] == ["plain.gguf", "draft/d.gguf", "mix/n1/z.gguf", "mix/n1/like.json"] and data.pinned_files({}) == []
+          and {k: str(v.relative_to(lib)) for k, v in src_.items()} == {x: x for x in ("plain.gguf", "draft/d.gguf", "mix/n1/z.gguf", "mix/n1/like.json")} and gone_ == {}
+          and str(data.adapters_dir(fp, _name)) == str(data.published_file(fp, _name))[:-len(".json")] + ".adapters"
+          and data.serves(fp, {"key": "c--t", "hasLearned": True}) == {"from": "learned"}
+          and data.serves(fp, {"key": "c--t"}) == {"from": "published", "name": "c--t", "proven": 3, "target": "Big"}
+          and data.serves(fp, {"key": "c--z"})["name"] == "c--u" and data.serves(fp, {"key": "q--t"}) == {"from": "start"} and data.serves(Path(tmp) / "nowhere", {"key": "c--t"}) == {"from": "start"}
+          and 'PUBLISH="python3 ui/publish.py"' in _rsh and '[ -n "${RUN_WORK:-}" ]' in _rsh and '[ -n "$PROOF" ] && [ "$TRAIN" = classes ] && [ -z "$ITEMS" ] && [ -z "$CLASSES" ]' in _rsh
+          and _rsh.index('DONE" >> "$OUT/status.txt"') < _rsh.index("ui/publish.py")
+          and 'bin/published.mjs path' in _ssh and '--spec "$SPEC"' in _ssh and ".work/serve/from.json" in _ssh,
+          [fp_none, fp_small, fp_going, fp_failed, fp_again, pins_, {k: str(v) for k, v in src_.items()}, data.serves(fp, {"key": "c--z"})])
     # CLEAR TRAINING STATE: training's records moved aside, each model's own answers kept; refused while training runs
     tgt_id = d["target"]["id"]
     made_c = {"training/state.json": "{}", "training/states/x.json": "{}", "src/learned/x.json": "{}", ".work/train/loop.json": "{}", ".work/train/swarm-runs.jsonl": "",
@@ -2246,6 +2303,8 @@ _sv_chips = swarm_ui.chips(data.load(swarm_ui.ARGS.root))
 swarm_ui._job_state, swarm_ui.busy_with = _sv_was, _sv_busy
 check("the module is served from a button left of the SwOA spec: off, it reads Serve the module and starts it (and cannot be pressed while training, an evaluation or the making of adapters has the models, saying which); while its small models load it says so; once it answers, the address a program or a harness connects to is shown beside it and the button stops it; a served module holds the models, so the others wait for it, and the run cards are drawn again when it starts or stops so that their buttons follow at once; the page starts it only from this page (the header other requests cannot send)",
       'data-on="0"' in _sv_off and "Serve the module" in _sv_off and "disabled" not in _sv_off
+      # (and it says which arrangement the press loads: trained here, the published trained SwOA, or untrained)
+      and 'data-from="' in _sv_off and any("<span>%s</span>" % w in _sv_off for w in ("trained here", "trained", "untrained")) and ("It is served as" in _sv_off or "it is served as every swarm starts" in _sv_off)
       and "disabled" in _sv_held and "an evaluation" in _sv_held
       and 'class="specbtn serve starting"' in _sv_starting and 'data-on="1"' in _sv_starting and "serve-url" not in _sv_starting
       and _sv_state == {"state": "starting", "url": "http://127.0.0.1:1/v1", "port": 1}

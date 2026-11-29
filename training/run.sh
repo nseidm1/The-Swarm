@@ -123,3 +123,17 @@ else
 fi
 echo "$(now | cut -c12-) DONE" >> "$OUT/status.txt"
 say "The run is done: the Evaluate card sets what was measured side by side."
+# 5  PUBLISHED, WHERE THE RUN WAS A FULL PROOF RUN: the SwOA spec, its card and the adapters it pins are written to specs/, the one
+# place training leaves something to commit (ui/data.py publish). Only a lineup that finished a full proof run goes upstream:
+# the module as configured evaluated at proof size, every class trained, and evaluated again, with nothing left out. A run of
+# some bodies of work, of some classes, at another size, or one that did not train, publishes nothing; nor does a check's run.
+# It is refused all the same where the spec has no proof (the trained module was not measured). Nothing is committed here.
+PUBLISH=${RUN_PUBLISH:-}
+[ -n "$PUBLISH" ] || [ -n "${RUN_WORK:-}" ] || PUBLISH="python3 ui/publish.py"
+if [ -n "$PUBLISH" ] && [ -n "$PROOF" ] && [ "$TRAIN" = classes ] && [ -z "$ITEMS" ] && [ -z "$CLASSES" ]; then
+  if $PUBLISH > "$OUT/5-publish.out" 2>&1; then
+    say "Published to specs/: $(tail -1 "$OUT/5-publish.out")"
+  else
+    say "Not published: $(tail -1 "$OUT/5-publish.out")"
+  fi
+fi

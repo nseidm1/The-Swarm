@@ -686,6 +686,8 @@ def load(root):
         "briefs": briefs,
         # how this swarm is trained now: the settings every swarm starts with, and over them this configuration's own changes
         "policy": _merge(_json(root / "training" / "policy.json", {}), state.get("policy") or {}),
+        # (whether this machine has trained this lineup at all: what Serve the module then serves, data.serves)
+        "hasLearned": learned is not None,
         "learned": {"ledger": (learned or {}).get("ledger") or [], "passes": (learned or {}).get("passes") or [], "startedFrom": started_from.get("version"), "wins": wins,
                     # (a move to classes, where one was made: which kept changes it did not carry; src/learned.mjs toClasses)
                     "migrated": (learned or {}).get("migrated"), "discarded": (learned or {}).get("discarded")},
@@ -1415,9 +1417,39 @@ def spec(d):
 # A SwOA, AS IT IS PUBLISHED (specs/<name>.swoa.json and its card, specs/<name>.swoa.md; docs/swoa.md): only one with proof, and
 # without what is true only while it trains (the pass in hand). This is the one thing training leaves that goes upstream. Parity
 # is the goal and is not required: a SwOA that loses on a task is published with that loss in its proof, as a LoRA's card shows it.
-def publishable(sp):
-    """'' when the SwOA can be published, else why not, in a sentence."""
+# ONLY A LINEUP THAT FINISHED A FULL PROOF RUN GOES UPSTREAM (console 2026-11-29). A proof-size evaluation alone is not that: the
+# whole run (training/run.sh) must have ended, asked for as a proof run that trains every class and leaves no body of work out,
+# with the module as configured evaluated and the trained module evaluated. Read from what the run wrote down
+# (.work/run/<configuration>/pass-1: `config`, the line it was asked for by, and `status.txt`).
+def full_proof_run(root, key):
+    """'' where this configuration's whole run was a full proof run that finished, else why not, in a sentence."""
+    d_ = Path(root) / ".work" / "run" / str(key) / "pass-1"
+    try:
+        asked = (d_ / "config").read_text().strip()
+        status = (d_ / "status.txt").read_text()
+    except OSError:
+        return "Only a lineup that has finished a full proof run is published: start a proof run from the Run card and let it finish."
+    if asked != "%s | --proof | train classes" % key:
+        return ("Only a lineup that has finished a full proof run is published: the last run of this one was not a proof run of every "
+                "body of work that trains every class.")
+    lines = status.splitlines()
+    if not any(l.endswith(" DONE") for l in lines):
+        return "Only a lineup that has finished a full proof run is published: its proof run has not finished."
+    for step, what in (("1-evaluate-as-configured", "the module as configured was not evaluated"), ("4-evaluate-trained", "the trained module was not evaluated")):
+        ends = [l for l in lines if (" END   %s exit " % step) in l]
+        if not ends or (" END   %s exit 0 " % step) not in ends[-1]:
+            return "Only a lineup that has finished a full proof run is published: in its proof run %s." % what
+    return ""
+
+
+def publishable(sp, root=None):
+    """'' when the SwOA can be published, else why not, in a sentence. With root: also only where this lineup's whole run was a
+    full proof run that finished (full_proof_run); without, the spec's own proof alone is read."""
     pr = sp.get("proof") or {}
+    if root is not None:
+        why = full_proof_run(root, swoa_name(sp))
+        if why:
+            return why
     if pr.get("proven"):
         return ""
     checks = [e for e in pr.get("results") or [] if not e.get("proof")]
@@ -1449,6 +1481,111 @@ def published_file(root, sp):
 def swoa_name(sp):
     """The SwOA's name: its configuration. (An older spec named it in spec.configuration.)"""
     return (sp.get("swoa") or {}).get("name") or (sp.get("spec") or {}).get("configuration")
+
+
+# THE ADAPTERS A SwOA PINS GO UPSTREAM WITH IT. A spec names each adapter by file and SHA-256 and holds none of them: a fresh clone
+# had the spec and nothing to serve it with. They are written beside the spec, in the folder a swarm built from a spec looks in
+# by default (src/spec.mjs fromSpec: <spec's name>.adapters/), each under the path its pin gives.
+def adapters_dir(root, sp):
+    return Path(root) / "specs" / (str(swoa_name(sp)) + ".swoa.adapters")
+
+
+def pinned_files(sp):
+    """Every file the spec's recipe pins as an adapter or an adapter's signature: [{file, sha256, bytes}] (none: [])."""
+    out = []
+    for a in ((sp.get("recipe") or {}).get("adapters") or {}).values():
+        if not isinstance(a, dict):
+            continue
+        each = [a] if a.get("file") else []
+        each += list((a.get("roles") or {}).values())
+        for x in (a.get("named") or {}).values():
+            each.append(x)
+            if isinstance(x.get("like"), dict):
+                each.append(x["like"])
+        out += [{"file": x["file"], "sha256": x.get("sha256"), "bytes": x.get("bytes")} for x in each if isinstance(x, dict) and x.get("file")]
+    return out
+
+
+def adapter_sources(root, target_id, pins):
+    """Where each pinned file is on this machine: {pin's file: Path}, found by its SHA-256 among what was made for this larger
+    model (.work/library/adapters/<larger model>/). A file is the pinned one by its bytes, not by where it lies. Missing ones
+    are left out."""
+    base = Path(root) / ".work" / "library" / "adapters" / str(target_id)
+    want = {p["sha256"]: p["file"] for p in pins if p.get("sha256")}
+    sizes = {p.get("bytes") for p in pins}
+    found = {}
+    if want and base.is_dir():
+        for f in sorted(base.rglob("*")):
+            if len(found) == len(want):
+                break
+            # (only files of a pinned size are hashed: an adapters folder holds many others)
+            if not f.is_file() or (None not in sizes and f.stat().st_size not in sizes):
+                continue
+            h = _sha256(f)
+            if h in want and want[h] not in found:
+                found[want[h]] = f
+    return found
+
+
+def publish(root):
+    """WRITE THE SwOA WHERE IT IS COMMITTED: specs/<name>.swoa.json, its card, and the adapters it pins in <name>.swoa.adapters/.
+    Only for a lineup whose whole run was a full proof run that finished and whose spec has proof (publishable). Nothing is
+    committed here. -> {"ok": True, "name", "files": [paths], "bytes": of the adapters} or {"ok": False, "why"}."""
+    import shutil
+    d = load(root)
+    sp = spec(d)
+    why = publishable(sp, root)
+    if why:
+        return {"ok": False, "why": why}
+    pins = pinned_files(sp)
+    src = adapter_sources(root, (d.get("target") or {}).get("id", ""), pins)
+    lost = [p["file"] for p in pins if p["file"] not in src]
+    if lost:
+        return {"ok": False, "why": "Not published: the SwOA pins %s, which %s no longer on this machine as pinned." % (", ".join(lost), "is" if len(lost) == 1 else "are")}
+    f = published_file(root, sp)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    files = []
+    for target, text in ((f, published_text(sp)), (card_file(root, sp), swoa_card(sp))):
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(text)
+        tmp.replace(target)
+        files.append(str(target))
+    # (the adapters of an earlier publishing are not this SwOA's: the folder is written anew, or taken away where none is pinned)
+    ad = adapters_dir(root, sp)
+    if ad.exists():
+        shutil.rmtree(ad)
+    size = 0
+    for p in pins:
+        to = ad / p["file"]
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src[p["file"]], to)
+        size += to.stat().st_size
+        files.append(str(to))
+    return {"ok": True, "name": swoa_name(sp), "files": files, "bytes": size}
+
+
+# WHICH ARRANGEMENT THE PAGE'S Serve the module SERVES, as bin/published.mjs decides it when the button is pressed: what this
+# machine trained; else the SwOA published for the lineup; else where every swarm starts. Said before the press, so a person on
+# a fresh clone knows the button loads the trained swarm that was measured. (Whether a published spec can be BUILT here is found
+# out at the press, by the module's own reader; this says only what is there.)
+def serves(root, d):
+    """-> {"from": "learned" | "published" | "start", "name"?, "proven"?: tasks with proof, "gap"?}"""
+    if d.get("hasLearned"):
+        return {"from": "learned"}
+    key = str(d.get("key") or "")
+    cfg = key.split("--")[0]
+    found = []
+    for f in sorted((Path(root) / "specs").glob("*.swoa.json")) if (Path(root) / "specs").is_dir() else []:
+        name = f.name[: -len(".swoa.json")]
+        if name == key or name.startswith(cfg + "--"):
+            j = _json(f, None) or {}
+            found.append((name == key, str((j.get("swoa") or {}).get("writtenAt") or ""), name, j))
+    if not found:
+        return {"from": "start"}
+    found.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    _, _, name, j = found[0]
+    pr = j.get("proof") or {}
+    return {"from": "published", "name": name, "proven": pr.get("proven"), "target": ((j.get("target") or {}).get("name"))}
 
 
 def card_file(root, sp):

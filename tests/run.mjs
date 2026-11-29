@@ -14891,6 +14891,69 @@ const Q = [{ role: 'user', content: 'What is six times seven?' }];
   );
 }
 
+// ---- WHICH ARRANGEMENT THE MODULE IS SERVED WITH (bin/published.mjs; bin/serve.sh): what this machine trained; else the SwOA
+// published for the lineup, so that a fresh clone serves the trained swarm a full proof run measured; else where every swarm starts
+{
+  const P = await import('../bin/published.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swarm-specs-'));
+  const put = (name, at) =>
+    fs.writeFileSync(path.join(dir, name + '.swoa.json'), JSON.stringify({ swoa: { name, writtenAt: at } }));
+  put('a+a+none--big', '2026-01-02');
+  put('a+a+none--other', '2026-03-01');
+  put('a+a+none--oldest', '2025-01-01');
+  put('b+b+none--big', '2026-05-01');
+  fs.writeFileSync(path.join(dir, 'a+a+none--big.swoa.md'), 'a card, not a spec');
+  const built = [];
+  const ok = (f) => built.push(path.basename(f));
+  const cfg = { specsDir: dir, configId: 'a+a+none', configKey: 'a+a+none--big' };
+  const learned = P.servedFrom({ ...cfg, learned: true, build: ok });
+  const exact = P.servedFrom({ ...cfg, learned: false, build: ok });
+  // (another larger model configured here: the newest written for the lineup)
+  const newest = P.servedFrom({ ...cfg, configKey: 'a+a+none--none-such', learned: false, build: ok });
+  const none = P.servedFrom({ ...cfg, configId: 'c+c+none', configKey: 'c+c+none--big', learned: false, build: ok });
+  const empty = P.servedFrom({ ...cfg, specsDir: path.join(dir, 'not-there'), learned: false, build: ok });
+  // (the first cannot be built here, an adapter it pins is missing: the next that can is served; none can: where it starts, and why)
+  const next = P.servedFrom({
+    ...cfg,
+    learned: false,
+    build: (f) => {
+      if (/--big\./.test(f)) throw new Error('the spec serves place a with the adapter x.gguf, and it is not in ' + f);
+    },
+  });
+  const cannot = P.servedFrom({
+    ...cfg,
+    learned: false,
+    build: () => {
+      throw new Error('its recipe was changed');
+    },
+  });
+  fs.rmSync(dir, { recursive: true, force: true });
+  const sh = fs.readFileSync(new URL('../bin/serve.sh', import.meta.url), 'utf8');
+  check(
+    "the module served as it is configured is served with what this machine trained where it has trained the lineup; else with the SwOA published for the lineup in specs/, the configured larger model's first and else the newest written, so a fresh clone serves the trained swarm; else with the arrangement every swarm starts from; a published SwOA that cannot be built here (an adapter it pins is missing, or it was changed) is passed over for the next, and where none can be built the lineup is served from where it starts and says why; a card beside a spec is not a spec",
+    learned.from === 'learned' &&
+      built.length === 2 &&
+      exact.from === 'published' &&
+      exact.name === 'a+a+none--big' &&
+      path.basename(exact.file) === 'a+a+none--big.swoa.json' &&
+      newest.name === 'a+a+none--other' &&
+      none.from === 'start' &&
+      !none.why &&
+      empty.from === 'start' &&
+      next.from === 'published' &&
+      next.name === 'a+a+none--other' &&
+      cannot.from === 'start' &&
+      /cannot be served here/.test(cannot.why) &&
+      /its recipe was changed/.test(cannot.why) &&
+      P.specsFor(cfg).length === 0 &&
+      /bin\/published\.mjs path/.test(sh) &&
+      /--spec "\$SPEC"/.test(sh) &&
+      // (with no spec to serve, it is started exactly as before)
+      /exec "\$NODE" bin\/swarm\.mjs serve --port "\$\{1:-8090\}"\n$/.test(sh),
+    { learned, exact, newest, none, next, cannot, built },
+  );
+}
+
 await swarm.stop();
 lfm.close();
 bonsai.close();
