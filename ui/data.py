@@ -1564,6 +1564,51 @@ def publish(root):
     return {"ok": True, "name": swoa_name(sp), "files": files, "bytes": size}
 
 
+# AND PROPOSED UPSTREAM, WHERE A PERSON ASKS (the page's Publish, after it has said what it will do and been confirmed;
+# ui/publish.py --propose): the SwOA is published as above, then its own files are committed to a new branch, pushed, and a
+# merge request opened (ui/upstream.py, which says what that touches: nothing of the working copy). What came of it is written
+# down for the page (.work/published.json). A full proof run that ends publishes the files and proposes nothing: a push is a
+# person's act.
+def proposal_paths(root, sp):
+    return [published_file(root, sp), card_file(root, sp), adapters_dir(root, sp)]
+
+
+def proposal_words(sp):
+    """The merge request's title and body, from the spec."""
+    pr = sp.get("proof") or {}
+    t = sp.get("trainedAgainst") or {}
+    name = swoa_name(sp)
+    pins = pinned_files(sp)
+    body = ["The SwOA of the lineup `%s`, published by a full proof run: the module as configured evaluated, every class trained, "
+            "and the trained module evaluated again." % name, "",
+            "- Proof: %s task%s measured on exactly this SwOA, at proof size." % (pr.get("proven", 0), "" if pr.get("proven") == 1 else "s"),
+            "- Against %s: %s." % ((sp.get("target") or {}).get("name") or "its larger model", t.get("state") or "see the card"),
+            "- Adapters: %s." % (("%d file%s, each pinned by SHA-256 in the spec" % (len(pins), "" if len(pins) == 1 else "s")) if pins else "none"), "",
+            "Files: `specs/%s.swoa.json`, its card `specs/%s.swoa.md`%s. Nothing else is in this request." % (name, name, (", and `specs/%s.swoa.adapters/`" % name) if pins else "")]
+    return "Publish the SwOA of %s" % name, "\n".join(body)
+
+
+def propose(root, _upstream=None):
+    """Publish, then propose it upstream as a merge request. -> publish()'s refusal, or {"ok", "name", "files", "proposal": ui/upstream.py propose()}."""
+    if _upstream is None:
+        import upstream as _upstream
+    got = publish(root)
+    if not got["ok"]:
+        return got
+    sp = spec(load(root))
+    title, body = proposal_words(sp)
+    pr = _upstream.propose(root, swoa_name(sp), proposal_paths(root, sp), title, body)
+    got["proposal"] = pr
+    try:
+        f = Path(root) / ".work" / "published.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"name": got["name"], "at": __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat(timespec="seconds"),
+                                 "recipeSha256": (sp.get("swoa") or {}).get("recipeSha256"), **pr}))
+    except OSError:
+        pass
+    return got
+
+
 # WHICH ARRANGEMENT THE PAGE'S Serve the module SERVES, as bin/published.mjs decides it when the button is pressed: what this
 # machine trained; else the SwOA published for the lineup; else where every swarm starts. Said before the press, so a person on
 # a fresh clone knows the button loads the trained swarm that was measured. (Whether a published spec can be BUILT here is found

@@ -815,7 +815,15 @@ document.addEventListener('click',async(ev)=>{
 document.addEventListener('click',async(ev)=>{
   if(ev.target.closest('#spec-open')){dlgLoad('#spec','#spec-body','Reading the spec');await swap('/fragment/spec','#spec-body');return;}
   if(ev.target.id==='spec-close'||ev.target.id==='spec'){$('#spec').close();return;}
-  if(ev.target.id==='spec-publish'){const r=await fetch('/spec/publish',{method:'POST',headers:{'x-swarm':'1'}});if(r.ok){$('#spec-body').innerHTML=await r.text();}else{ev.target.title=await r.text();}return;}
+  if(ev.target.id==='spec-publish'){const b=ev.target;
+    // (it pushes to a remote: what it will do is said first, and nothing is asked of the server without a yes)
+    if(!b.dataset.ask||!confirm(b.dataset.ask))return;
+    b.disabled=true;b.classList.add('waiting');
+    const r=await fetch('/spec/publish',{method:'POST',headers:{'x-swarm':'1'}});const said=await r.text();
+    b.classList.remove('waiting');b.disabled=false;
+    if(r.ok){$('#spec-body').innerHTML=said;}else{b.title=said;snack(said);
+      // (and beside the button: the snackbar is under an open dialog)
+      let w=b.parentNode.querySelector('.pubwhy');if(!w){w=document.createElement('small');w.className='pubwhy evwhy';b.after(w);}w.textContent=' '+said;}return;}
   if(ev.target.id==='spec-save'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('#spec-json').textContent],{type:'application/json'}));a.download=($('#spec-json').dataset.name||'swarm')+'.swoa.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);return;}
   if(ev.target.id==='spec-copy'){try{await navigator.clipboard.writeText($('#spec-json').textContent);ev.target.textContent='Copied';}catch(e){ev.target.textContent='Select it below';}}
 });
@@ -4446,9 +4454,29 @@ def spec_panel(d):
     # card and the adapters it pins
     why_not = data.publishable(sp, d["root"])
     pf = data.published_file(d["root"], sp)
-    publish_button = ('<button class="btn top" id="spec-publish" type="button"%s>Publish to specs/</button>'
-                      % ((' disabled title="%s"' % e(why_not)) if why_not else ' title="Write the SwOA spec, its card and the adapters it pins to specs/, the one place training leaves something to commit. A full proof run does this itself when it ends"'))
+    # WHAT THE PRESS DOES IS SAID BEFORE IT IS DONE: it pushes to a remote, so the page asks first, in words made here from where
+    # the push would go (ui/upstream.py where) and how much goes with it; the page's script shows them and waits for a yes
+    import upstream
+    up = upstream.where(d["root"]) if not why_not else {}
+    ad_bytes = sum(int(p_.get("bytes") or 0) for p_ in data.pinned_files(sp))
+    asks = ("Publish this SwOA as a merge request?\n\n"
+            "1. Its spec, its card%s are written to specs/ in this copy.\n"
+            "2. Only those files are committed, to a new branch (swoa/%s-<the time>), made from %s as the remote has it now.\n"
+            "3. That branch is pushed to %s, with your own git sign-in.\n"
+            "4. A merge request is opened against %s (by the GitHub CLI where it is signed in; otherwise you are given the address that opens it).\n\n"
+            "Nothing else in this copy is committed, staged or changed, and the branch you are on stays as it is. "
+            "A merge request is public, and cannot be taken back from here: close it on the remote if you change your mind."
+            % ((" and its adapters (%s)" % cleanup.gb(ad_bytes)) if ad_bytes else "", sp["swoa"]["name"], up.get("base", "main"), up.get("remote", "the remote"), up.get("base", "main")))
+    publish_button = ('<button class="btn top" id="spec-publish" type="button"%s>Publish as a merge request</button>'
+                      % ((' disabled title="%s"' % e(why_not)) if why_not
+                         else (' disabled title="%s"' % e(up["why"])) if up.get("why")
+                         else ' data-ask="%s" title="Write the SwOA to specs/, commit only its files to a new branch, push it and open a merge request. It asks first"' % e(asks)))
     published_line = ""
+    last = data._json(Path(d["root"]) / ".work" / "published.json", None) or {}
+    proposed_line = ""
+    if last.get("name") == sp["swoa"]["name"] and last.get("ok") and last.get("url"):
+        proposed_line = (' %s <a href="%s" target="_blank" rel="noopener">%s</a> (branch <code>%s</code>).'
+                         % ("Merge request opened:" if last.get("opened") else "Pushed; open the merge request here:", e(last["url"]), e(last["url"]), e(last.get("branch", ""))))
     if pf.exists():
         try:
             same = json.loads(pf.read_text()).get("swoa", {}).get("recipeSha256") == sp["swoa"]["recipeSha256"]
@@ -4542,7 +4570,7 @@ def spec_panel(d):
                          else ("In training: pass %d under way" % ip["pass"]) if t["state"] == "not measured" and ip
                          # (training's own measure, on its held questions: said so, since the proof under it may hold an evaluation)
                          else "Not yet measured by training" if t["state"] == "not measured" else t["state"].capitalize()), e(t["target"].get("name") or ""),
-            e(str(t["parityMeans"])[:1].upper() + str(t["parityMeans"])[1:]), published_line,
+            e(str(t["parityMeans"])[:1].upper() + str(t["parityMeans"])[1:]), published_line + proposed_line,
             under + proof_block(sp) + gained + learned_block(d), host,
             row("In", e(sp["interface"]["in"])), row("Out", e(sp["interface"]["out"])),
             row("Offered as", "<br>".join(e(x) for x in sp["interface"]["as"])),
@@ -7359,9 +7387,14 @@ class Handler(BaseHTTPRequestHandler):
             # A SwOA, WRITTEN WHERE IT IS COMMITTED (specs/<name>.swoa.json, and its card specs/<name>.swoa.md; docs/swoa.md).
             # Refused without proof: what training leaves on the way stays on this machine
             # (and unless its whole run was a full proof run that finished; with it go the adapters it pins: data.publish)
-            got = data.publish(ARGS.root)
+            # AND PROPOSED UPSTREAM: the button says what it will do and is confirmed before this is asked (the page's script):
+            # the SwOA's own files committed to a new branch, pushed, a merge request opened (data.propose, ui/upstream.py)
+            got = data.propose(ARGS.root)
             if not got["ok"]:
                 return self._send(got["why"], 409, "text/plain; charset=utf-8")
+            if not got["proposal"]["ok"]:
+                # (written to specs/ and not proposed: said, with the dialog drawn again so that it shows where it is written)
+                return self._send(got["proposal"]["why"], 409, "text/plain; charset=utf-8")
             return self._send(spec_panel(data.load(ARGS.root)))
         if path == "/steer":
             # what a person asks the plan to do: written to this configuration's steering record, which the trainers read when a

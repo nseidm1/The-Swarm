@@ -6,6 +6,12 @@ What changed, for a person deciding whether to update. Newest first. Versions fo
 
 The first version.
 
+- **Publish opens a merge request, after asking** (2026-11-29). The SwOA spec's button wrote files into `specs/` and
+  left the rest to git. It now reads **Publish as a merge request**: it says what it will do and waits for a yes, then
+  commits the SwOA's own files, and only those, to a new branch made from the remote's main branch, pushes it with your
+  own git sign-in, and opens a merge request (by the GitHub CLI where it is signed in; otherwise it gives the address
+  that opens one). Your working copy, the branch you are on and anything unfinished there are not touched. A full proof
+  run that ends still only writes the files: a push is a person's act. `python3 ui/publish.py --propose` does the same.
 - **A fresh clone serves the trained swarm** (2026-11-29). Serve the module served the lineup as this machine had
   trained it, so on a fresh clone it served the untrained arrangement even where a proven SwOA for that lineup was in
   `specs/`. It now serves the published SwOA where this machine has not trained the lineup, and the button says which

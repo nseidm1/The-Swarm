@@ -1012,7 +1012,19 @@ with tempfile.TemporaryDirectory() as tmp:
     foreign_code = pub({})[0]
     was_pub = data.publishable
     data.publishable = lambda sp_, root_=None: ""
+    # (the press also proposes it upstream: what pushes is stood in for here, and checked against a remote of its own below)
+    import upstream as _up
+    _up_was = (_up.where, _up.propose)
+    _up_asked = []
+    _up.where = lambda root_, remote="origin": {"remote": "https://git.example.test/o/r.git", "web": "https://git.example.test/o/r", "base": "main"}
+    _up.propose = lambda root_, name_, paths_, title_, body_, **k: (_up_asked.append((name_, [Path(x).name for x in paths_], title_, body_)) or
+                                                                   {"ok": True, "branch": "swoa/x-1", "commit": "c0ffee", "remote": "https://git.example.test/o/r.git", "base": "main",
+                                                                    "url": "https://git.example.test/o/r/pull/7", "opened": True})
+    ask_html = swarm_ui.spec_panel(data.load(str(root)))
     ok_code, ok_html = pub()
+    _up.propose = lambda *a, **k: {"ok": False, "why": "The branch could not be pushed to the remote (denied)."}
+    denied_code, denied_said = pub()
+    _up.where, _up.propose = _up_was
     data.publishable = was_pub
     written = json.loads(pf.read_text()) if pf.exists() else {}
     cf = data.card_file(root, spec)
@@ -1023,7 +1035,74 @@ with tempfile.TemporaryDirectory() as tmp:
           and short_code == 409 and "Only a lineup that has finished a full proof run is published" in short_said and short_none and foreign_code == 403
           and ok_code == 200 and pf.name == d["key"] + ".swoa.json" and written.get("swoa", {}).get("recipeSha256") == spec["swoa"]["recipeSha256"] and "inProgress" not in written
           and cf.name == d["key"] + ".swoa.md" and card.startswith('---\nlibrary_name: "the-swarm"\n') and ("swoa_sha256: \"%s\"" % spec["swoa"]["recipeSha256"]) in card and "model-index:" in card
-          and "Published as <code>specs/%s</code>" % pf.name in ok_html, [short_code, short_said[:80], foreign_code, ok_code])
+          and "Published as <code>specs/%s</code>" % pf.name in ok_html
+          # THE PRESS PROPOSES IT UPSTREAM, AND SAYS SO FIRST: the button carries the words the page asks with (what is written,
+          # that only those files are committed to a new branch, where it is pushed, that a merge request is opened, and that
+          # nothing else is touched), and the page's script asks nothing of the server without a yes
+          and ">Publish as a merge request</button>" in ask_html and 'data-ask="Publish this SwOA as a merge request?' in ask_html
+          and all(w in ask_html for w in ("Only those files are committed, to a new branch", "pushed to https://git.example.test/o/r.git", "A merge request is opened against main",
+                                          "Nothing else in this copy is committed, staged or changed", "A merge request is public"))
+          and "if(!b.dataset.ask||!confirm(b.dataset.ask))return;" in swarm_ui.JS
+          and _up_asked and _up_asked[0][0] == d["key"] and _up_asked[0][1] == [pf.name, cf.name, d["key"] + ".swoa.adapters"] and _up_asked[0][2] == "Publish the SwOA of " + d["key"]
+          and "Nothing else is in this request." in _up_asked[0][3]
+          and 'Merge request opened: <a href="https://git.example.test/o/r/pull/7"' in ok_html and "swoa/x-1" in ok_html
+          # (written and not pushed: the refusal is the reason, and the files stay where they were written)
+          and denied_code == 409 and "could not be pushed" in denied_said and pf.exists(), [short_code, short_said[:80], foreign_code, ok_code, denied_code, _up_asked[:1]])
+    # AND WHAT PUSHES, AGAINST A REMOTE OF ITS OWN (ui/upstream.py): a bare repository in a folder stands for the remote, so nothing
+    # here reaches a network. The SwOA's files alone are committed, on a new branch made from the remote's main; the working copy,
+    # the branch checked out and its index are as they were, with an unfinished change left out
+    import subprocess as _sp
+    _g = lambda cwd, *a: _sp.run(["git", "-C", str(cwd)] + list(a), capture_output=True, text=True)  # noqa: E731
+    up_remote, up_work = Path(tmp) / "up-remote.git", Path(tmp) / "up-work"
+    _sp.run(["git", "init", "-q", "--bare", "-b", "main", str(up_remote)], capture_output=True)
+    _sp.run(["git", "init", "-q", "-b", "main", str(up_work)], capture_output=True)
+    for k_, v_ in (("user.name", "A Person"), ("user.email", "person@example.test"), ("commit.gpgsign", "false")):
+        _g(up_work, "config", k_, v_)
+    (up_work / "README.md").write_text("base\n")
+    (up_work / "specs").mkdir()
+    (up_work / "specs" / "c--t.swoa.adapters").mkdir()
+    (up_work / "specs" / "c--t.swoa.adapters" / "old.gguf").write_bytes(b"old")
+    _g(up_work, "add", "-A")
+    _g(up_work, "commit", "-q", "-m", "base")
+    _g(up_work, "remote", "add", "origin", str(up_remote))
+    _g(up_work, "push", "-q", "origin", "main")
+    _g(up_work, "remote", "set-head", "origin", "main")
+    # (a SwOA published here: a spec, a card, a new adapter in place of the old; and a person's own unfinished change beside it)
+    (up_work / "specs" / "c--t.swoa.json").write_text("{}\n")
+    (up_work / "specs" / "c--t.swoa.md").write_text("card\n")
+    (up_work / "specs" / "c--t.swoa.adapters" / "old.gguf").unlink()
+    (up_work / "specs" / "c--t.swoa.adapters" / "new.gguf").write_bytes(b"new")
+    (up_work / "README.md").write_text("base, and something unfinished\n")
+    (up_work / "mine.txt").write_text("not for upstream\n")
+    _g(up_work, "add", "mine.txt")
+    head_was, status_was = _g(up_work, "rev-parse", "HEAD").stdout, _g(up_work, "status", "--porcelain").stdout
+    paths_ = [up_work / "specs" / "c--t.swoa.json", up_work / "specs" / "c--t.swoa.md", up_work / "specs" / "c--t.swoa.adapters"]
+    got_up = _up.propose(up_work, "c--t", paths_, "Publish the SwOA of c--t", "the body", gh="", now=0)
+    changed_ = sorted(_g(up_remote, "diff", "--name-status", "main", got_up.get("branch", "main")).stdout.split("\n"))
+    said_ = _g(up_remote, "log", "-1", "--format=%an|%s|%b", got_up.get("branch", "main")).stdout.strip()
+    # (once that branch is the remote's main, there is nothing left to propose)
+    _g(up_remote, "update-ref", "refs/heads/main", got_up.get("commit", "HEAD"))
+    again_up = _up.propose(up_work, "c--t", paths_, "t", "b", gh="", now=1)
+    # (a remote that cannot be read, a copy that is no repository, and one where git does not know the person)
+    _g(up_work, "remote", "set-url", "origin", str(Path(tmp) / "no-such-remote.git"))
+    lost_up = _up.propose(up_work, "c--t", paths_, "t", "b", gh="", now=2)
+    bare_up = _up.propose(Path(tmp), "c--t", [], "t", "b", gh="")
+    check("publishing proposes the SwOA upstream as a merge request, and touches nothing else: its own files alone are committed (added, changed, and taken away where an earlier publishing had more) to a new branch made from the remote's main as it is now, in the person's name, and that branch is pushed; the working copy, the branch checked out and what was staged there are as they were, and an unfinished change is not in the request; with no GitHub CLI the address that opens the request is returned; a SwOA upstream already is not proposed again; a remote that cannot be read and a copy that is no repository are refused with nothing pushed; and the remote's address is read from any form git writes it in",
+          got_up.get("ok") is True and got_up["branch"] == "swoa/c--t-19700101-000000" and got_up["base"] == "main" and got_up["opened"] is False
+          and changed_ == ["", "A\tspecs/c--t.swoa.adapters/new.gguf", "A\tspecs/c--t.swoa.json", "A\tspecs/c--t.swoa.md", "D\tspecs/c--t.swoa.adapters/old.gguf"]
+          and said_.startswith("A Person|Publish the SwOA of c--t|the body")
+          and _g(up_work, "rev-parse", "HEAD").stdout == head_was and _g(up_work, "status", "--porcelain").stdout == status_was and "mine.txt" in status_was
+          and (up_work / "mine.txt").exists() and (up_work / "README.md").read_text() == "base, and something unfinished\n"
+          and again_up.get("ok") is False and "upstream already" in again_up["why"]
+          and lost_up.get("ok") is False and "could not be read" in lost_up["why"] and "nothing was committed or pushed" in lost_up["why"]
+          and bare_up.get("ok") is False and "not a git repository" in bare_up["why"]
+          and _up.web_of("https://github.com/o/r.git") == "https://github.com/o/r" and _up.web_of("git@github.com:o/r.git") == "https://github.com/o/r"
+          and _up.web_of("ssh://git@gitlab.example.test:2222/g/sub/r.git") == "https://gitlab.example.test/g/sub/r" and _up.web_of("https://user@github.com/o/r") == "https://github.com/o/r"
+          and _up.web_of("/a/folder.git") is None and _up.web_of("") is None
+          and _up.open_url("https://github.com/o/r", "main", "swoa/c--t-1") == "https://github.com/o/r/compare/main...swoa%2Fc--t-1?expand=1"
+          and "/-/merge_requests/new?" in _up.open_url("https://gitlab.example.test/g/r", "main", "swoa/x") and _up.open_url(None, "main", "x") is None,
+          [got_up, changed_, said_, again_up, lost_up, bare_up])
+
     # A PUBLISHED SwOA REFERS TO NO IMPLEMENTATION (docs/swoa.md 3): its runtime named once, in `runtime`; how this runtime starts and is
     # called (interface.as, interface.start, requirements.node) shown on the page and left out of what is published; the card has no commands
     impl = re.compile(r"\b[\w./-]+\.(?:py|mjs|sh)\b|\b(?:training|src|bin|ui)/|createSwarm|serveSwarm|readSpec|fromSpec|SWARM_[A-Z_]+|\bnode bin\b|\bbash\b")
