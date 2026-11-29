@@ -1820,8 +1820,10 @@ swarm_ui.CARD_STARTS = False
 _bare = swarm_ui.main_body(_d)
 swarm_ui.CARD_STARTS = True
 _full = swarm_ui.main_body(_d)
-check("only the Run card starts and stops: the Evaluate and Train cards are drawn without their own Start buttons, the chooser of a size and the button that asked again what fell short, and with them where the page is started to draw them; what else the cards hold is as it was",
+check("only the Run card starts and stops: the Evaluate and Train cards are drawn without their own Start buttons, the chooser of a size and the button that asked again what fell short, and with them where the page is started to draw them; the boxes that choose which bodies of work and which harnesses an evaluation asks go with the Evaluate button, since the whole run asks every test and they would steer nothing; what else the cards hold is as it was",
       all('id="%s"' % i not in _bare for i in ("ev-go", "ev-size", "ev-narrow", "pre-go", "run-go", "ev-stop", "pre-stop", "run-stop")) and 'id="whole-go"' in _bare
+      and 'class="evask"' not in _bare and "data-ev-item=" not in _bare and "data-ev-harness=" not in _bare and '<span class="cfgl">Asks</span>' not in _bare
+      and 'class="evask"' in _full and "data-ev-item=" in _full and "data-ev-harness=" in _full and "Every task, by body of work" in _bare
       and all('id="%s"' % i in _full for i in ("ev-go", "ev-size")) and 'id="run-go"' not in _full and "<h2>Evaluate the swarm</h2>" in _bare and "<h2>Pretrain</h2>" not in _bare and "<h2>Pretrain</h2>" not in _full, [len(_bare), len(_full)])
 import tempfile as _tf9
 _wr = Path(_tf9.mkdtemp())

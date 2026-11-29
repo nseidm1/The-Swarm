@@ -6070,8 +6070,12 @@ def eval_gaps(d=None):
     listed, lacking = _unevaluated(d)
     if not lacking or len(lacking) == len(listed):
         return ""
+    one = len(lacking) == 1
+    # (where only the Run card starts, there are no boxes to tick: a run evaluates every body of work first)
+    if not CARD_STARTS:
+        return "%s %s no figure from before: a run evaluates %s first, before it trains." % (_and([t["name"] for t in lacking]), "has" if one else "have", "it" if one else "them")
     return ("%s %s no figure from before: to see %s move, evaluate with %s ticked (under With on the Evaluate card) before training."
-            % (_and([t["name"] for t in lacking]), "has" if len(lacking) == 1 else "have", "it" if len(lacking) == 1 else "them", _and([harness_name(k) for k in harnesses_of(lacking)])))
+            % (_and([t["name"] for t in lacking]), "has" if one else "have", "it" if one else "them", _and([harness_name(k) for k in harnesses_of(lacking)])))
 
 
 def eval_compare(d):
@@ -6280,7 +6284,10 @@ def eval_block(d):
     out.append(eval_compare(d))
     if held and not running:
         out.append('<div class="state warn"><i></i><span>%s is running: an evaluation waits for it, since each needs the models to itself.</span></div>' % e(held[0].upper() + held[1:]))
-    if listed and not running:
+    # (the boxes that choose what an evaluation asks belong to this card's own Evaluate button. Where only the Run card starts
+    # and stops, that button is not drawn and the whole run asks every test: the boxes were still drawn, steered nothing, and
+    # read as if the bodies of work left unticked had not been evaluated (console 2026-11-29). They are drawn with the button.)
+    if listed and not running and CARD_STARTS:
         # WHICH BODIES OF WORK THIS EVALUATION ASKS: a box for each, every one ticked to begin with. Unticking some makes a
         # quicker look (every body at twenty a task is some 460 questions of each model); what is ticked is kept on the device
         # (the page's evAsk) and sent with the press of Evaluate. A proof run asks what is ticked too: a proof is said

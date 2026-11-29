@@ -6,6 +6,10 @@ What changed, for a person deciding whether to update. Newest first. Versions fo
 
 The first version.
 
+- **The Evaluate card no longer shows boxes that choose nothing** (2026-11-29). Its boxes for which bodies of work
+  and which harnesses to ask belonged to the card's own Evaluate button. That button went when the Run card became the
+  one that starts and stops, and the whole run asks every test; the boxes stayed, steered nothing, and read as if the
+  bodies left unticked had not been evaluated. They are drawn only where the card's own button is.
 - **The Uninstall Helper lists everything an evaluation keeps** (2026-11-28). It lists the fixed copy of Wikipedia
   behind the search test and its index (about 4 GB), and each small model's own answers, plain and laid out, among the
   evaluations' answers: those were kept and could not be taken out from the page. SearXNG is still listed where it is
