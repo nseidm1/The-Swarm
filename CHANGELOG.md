@@ -6,6 +6,10 @@ What changed, for a person deciding whether to update. Newest first. Versions fo
 
 The first version.
 
+- **The Uninstall Helper lists everything an evaluation keeps** (2026-11-28). It lists the fixed copy of Wikipedia
+  behind the search test and its index (about 4 GB), and each small model's own answers, plain and laid out, among the
+  evaluations' answers: those were kept and could not be taken out from the page. SearXNG is still listed where it is
+  installed, and says that no test asks for it now.
 - **Search is measured with no web** (2026-11-28). The search test was the Berkeley leaderboard's web search category,
   which searches the live web: what it returned changed by the day and it failed when a search engine refused (on the
   proof run of LFM3 1.7B the swarm read 4 of 100 against the larger model's 47, with two engines timing out or refusing

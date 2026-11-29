@@ -599,6 +599,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 root / ".work" / "library" / "adapters" / d["target"]["id"] / a_dir, root / ".work" / "eval" / "target", root / ".work" / "eval" / "swarm",
                 root / ".work" / "bfcl" / "venv", root / ".work" / "bfcl" / "python", root / ".work" / "bfcl" / "uv-cache",
                 root / ".work" / "searxng" / "venv", root / ".work" / "searxng" / "src", root / ".work" / "eval" / "search" / "2026-11-18" / "queries",
+                root / ".work" / "wiki", root / ".work" / "eval" / "alone" / "mini", root / ".work" / "eval" / "alone-form" / "mini",
                 root / ".work" / "archive" / "clear-20261116-200115", root / ".work" / "added-later" / "venv"):
         pth.mkdir(parents=True, exist_ok=True)
         (pth / "x.bin").write_bytes(b"x" * 2048)
@@ -613,6 +614,10 @@ with tempfile.TemporaryDirectory() as tmp:
     check("everything installed here is listed by the Uninstall Helper and can be taken out: the search behind the web search test, with what each search returned among the evaluations' answers; a program it does not know by name, since any folder of .work with a Python of its own is listed; what Clear training state set aside; and the logs",
           "searxng:program" in inv and inv["searxng:program"]["removable"] and inv["searxng:program"]["paths"] == [str(root / ".work" / "searxng")] and "web search test" in inv["searxng:program"]["what"]
           and str(root / ".work" / "eval" / "search") in inv["eval:answers"]["paths"]
+          # (and the search test that needs no web: its corpus and index, a folder with no Python of its own, listed by name;
+          # with each small model's own answers, plain and laid out, among the evaluations' answers)
+          and "wiki:corpus" in inv and inv["wiki:corpus"]["removable"] and inv["wiki:corpus"]["paths"] == [str(root / ".work" / "wiki")] and inv["wiki:corpus"]["group"] == "Programs"
+          and str(root / ".work" / "eval" / "alone") in inv["eval:answers"]["paths"] and str(root / ".work" / "eval" / "alone-form") in inv["eval:answers"]["paths"]
           and "other:added-later" in inv and inv["other:added-later"]["removable"] and inv["other:added-later"]["group"] == "Programs"
           and "old:cleared" in inv and inv["old:cleared"]["paths"] == [str(root / ".work" / "archive")]
           and "logs" in inv and str(root / ".work" / "train" / "judge.log") in inv["logs"]["paths"]

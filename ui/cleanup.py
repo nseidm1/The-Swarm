@@ -132,15 +132,15 @@ def inventory(root, d):
             note="One for each small model Pretrain adapted. Removed, the swarm is served without them until Pretrain runs again.")
     # Evaluate the swarm (training/evaluate.sh): the harness, the benchmarks it fetched, and what each evaluation asked
     add("lmeval:program", "Programs", "lm-evaluation-harness: the evaluator, its Python and the benchmarks", [work / "lmeval"],
-        note="Only Evaluate the swarm uses it; it is installed again, and the benchmarks fetched again, the next time.")
-    add("bfcl:program", "Programs", "The tool tests (bfcl-eval): the evaluator of calling functions and searching, and its Python", [work / "bfcl"],
+        note="Only Evaluate the swarm uses it (the search test reads its corpus with this Python too); it is installed again, and the benchmarks fetched again, the next time.")
+    add("bfcl:program", "Programs", "The tool tests (bfcl-eval): the evaluator of calling functions, and its Python", [work / "bfcl"],
         note="Only Evaluate the swarm uses it, and only where a body of work measured by it is asked (Tools; a proof run asks it); it is installed again the next time.")
     add("searxng:program", "Programs", "SearXNG: the search behind the web search test, and its Python", [work / "searxng"],
-        note="Only Evaluate the swarm uses it, and only for the web search test (Search; a proof run asks it): served on this machine while that runs, with no key. It is installed again the next time. Nothing of it is in the swarm.")
+        note="The search that stood behind the live web search test. No body of work asks that test since Search is measured over a fixed copy of Wikipedia, so this can be taken out; it is installed again only if a test that searches the web is asked. Nothing of it is in the swarm.")
     add("wiki:corpus", "Programs", "The fixed copy of Wikipedia behind the search test, and its index", [work / "wiki"],
         note="Only Evaluate the swarm uses it, and only for Search (a proof run asks it): about 4 GB. It is fetched and indexed again the next time. Nothing of it is in the swarm.")
-    add("eval:answers", "Training", "Evaluations: every answer each model gave", [work / "eval" / p for p in ("runs", "target", "swarm", "search")],
-        note="The larger model's are kept so an evaluation asks only the swarm again, and the swarm's so that a long one that was stopped carries on: removed, the next one asks both. With them, what each web search returned on its day. The last result is kept.")
+    add("eval:answers", "Training", "Evaluations: every answer each model gave", [work / "eval" / p for p in ("runs", "target", "swarm", "alone", "alone-form", "search")],
+        note="The larger model's are kept so an evaluation asks only the swarm again, the swarm's so that a long one that was stopped carries on, and each small model's by itself (plainly, and with its reply laid out): removed, the next one asks them all. With them, what each web search returned on its day. The last result is kept.")
     # the deciders
     add("kev:program", "Deciders", "Kev: its program and Python", [work / "kev" / p for p in ("src", "uvenv", "python", "uv-cache")], used=dkind == "kev",
         note="Shared by every Kev size.")
