@@ -9,8 +9,9 @@
 //
 // It is asked as the tool tests are: through the tool relay (support/bfcl.mjs toolRelay), the same request for the larger model,
 // the swarm and a small model by itself. The loop is this file's own and the same for all three:
-//   the question, with `search` offered -> the model calls it or answers; each call is searched and its results handed back;
-//   after `turns` steps of searching it is asked once more with no tool offered, so that it answers from what it has.
+//   first the question with NO tool (the control: what the model already knew);
+//   then, in a new conversation, the question with `search` offered -> the model calls it or answers, as it chooses; each call
+//   is searched and its results handed back; after `turns` steps of searching it is asked once more with no tool offered.
 //   wikiInstalled()                       the corpus fetched, the index built, the questions drawn (training/evaluate.sh does it)
 //   wikiIds()                             the questions' ids, in the order they are asked
 //   openWiki()                            the search served for the run -> { base, stop }
@@ -35,18 +36,26 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // HOW THE QUESTION IS PUT, and the one tool. A change to either is a different test: PROMPT_VERSION is part of what its answers
 // are kept under (wikiPart).
-// (2: it is told to search before it answers. Told only that it had the tool, the larger model answered every question of a
-// first trial from memory in two seconds and searched for none (measured 2026-11-28, three questions, both ways it is asked): that
-// is a test of what a model remembers of Wikipedia, which a 30B model has more of than a 1.7B one, and not of searching.)
-// (3: and an answer given before any search is handed back once, with NUDGE. Told to search first, the larger model still
-// answered all three from memory, both ways it is asked, searching for none (the same day). The rule is the test's and the same
-// for every model: one such answer is not taken, the next is, whatever it is; how many never searched is said in the result.)
-export const PROMPT_VERSION = 3;
+// (4: NOTHING IS DONE TO MAKE A MODEL SEARCH. Versions 2 and 3 told it to search first and handed back, once, an answer given
+// before any search: on the proof run of LFM3 1.7B the larger model's answer was handed back on 264 of its 300 questions, so the
+// test measured that rule more than the model, and no published protocol has one. A model is offered the tool and decides.
+// What that leaves unmeasured, how much of its score is what it already knew, is measured by the control: closedOf.)
+// (5: THE QUESTION COMES FIRST, and what is said of the tool and of the form of the answer after it. With the form of the
+// answer said before the question, the larger model answered every question of a trial at once and searched for none of six,
+// both ways it is asked (measured 2026-11-29). The tool tests found the same of it on the Berkeley web search test and say why
+// (support/bfcl.mjs formAfter: it reads words on the form of its answer as its whole instruction): a test that then scored it
+// would measure how it reads one message. The words are the same; only their order is the one it searches by.)
+export const PROMPT_VERSION = 5;
+const FORM =
+  'Your final reply is the answer alone: a name, a place, a date, a number, or yes or no. No sentence, no explanation.';
 export const questionOf = (q) =>
-  'Answer the question below. You have a search tool over a copy of Wikipedia. Search before you answer, and search again where ' +
-  'the first results do not hold what you need: do not answer from memory.\n\nYour final reply is the answer alone: a name, a ' +
-  'place, a date, a number, or yes or no. No sentence, no explanation.\n\nQuestion: ' +
-  String(q).trim();
+  'Question: ' +
+  String(q).trim() +
+  '\n\nYou have a search tool over a copy of Wikipedia: you may use it to look up what you need, as many times as you need.\n\n' +
+  FORM;
+// THE CONTROL: the same question with no tool, answered from what the model knows. Its words differ from questionOf's only in
+// what they say of the tool.
+export const closedOf = (q) => 'Question: ' + String(q).trim() + '\n\nAnswer from what you know.\n\n' + FORM;
 export const SEARCH_TOOL = {
   type: 'function',
   function: {
@@ -60,8 +69,6 @@ export const SEARCH_TOOL = {
     },
   },
 };
-export const NUDGE =
-  'You have not searched yet. Search first: call the search tool with the words to look for. Then answer from what it returns.';
 export const CLOSING =
   'That was the last search. Give your final reply now: the answer alone, from what you have found. No sentence, no explanation.';
 
@@ -79,6 +86,7 @@ export const wikiPart = () =>
         WIKI.turns,
         WIKI.searches,
         WIKI.index,
+        'control',
         PROMPT_VERSION,
       ]),
     )
@@ -210,26 +218,12 @@ export async function askOne({ base, search, question, post = fetch, turns = WIK
     const j = await r.json();
     return (j.choices && j.choices[0] && j.choices[0].message) || {};
   };
-  let nudged = false;
   for (let n = 1; n <= turns; n++) {
     const m = await step([SEARCH_TOOL]);
     const calls = (Array.isArray(m.tool_calls) ? m.tool_calls : []).filter((c) => c && c.function && c.function.name);
-    if (!calls.length) {
-      // (an answer before any search: handed back once, and the step it took is not one of its steps of searching)
-      if (!searches.length && !nudged && !m.outOfRoom && String(m.content || '').trim()) {
-        nudged = true;
-        messages.push({ role: 'assistant', content: String(m.content) }, { role: 'user', content: NUDGE });
-        n -= 1;
-        continue;
-      }
-      return {
-        reply: String(m.content || '').trim(),
-        steps: n,
-        searches,
-        ...(nudged ? { nudged: true } : {}),
-        ...(m.outOfRoom ? { outOfRoom: true } : {}),
-      };
-    }
+    // (a reply is its answer, whether it searched or not: nothing is handed back)
+    if (!calls.length)
+      return { reply: String(m.content || '').trim(), steps: n, searches, ...(m.outOfRoom ? { outOfRoom: true } : {}) };
     // (at most `most` searches a question are run: a call past that is answered as not run)
     messages.push({ role: 'assistant', content: null, tool_calls: calls });
     for (const [i, c] of calls.entries()) {
@@ -259,9 +253,27 @@ export async function askOne({ base, search, question, post = fetch, turns = WIK
     reply: String(m.content || '').trim(),
     steps: turns + 1,
     searches,
-    ...(nudged ? { nudged: true } : {}),
     ...(m.outOfRoom ? { outOfRoom: true } : {}),
   };
+}
+
+// THE CONTROL, of the same model: the question with no tool offered, one reply
+//   askClosed({ base, question }) -> { reply }
+export async function askClosed({ base, question, post = fetch }) {
+  const r = await post(base + '/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    signal: AbortSignal.timeout(900000),
+    body: JSON.stringify({
+      model: 'model',
+      messages: [{ role: 'user', content: closedOf(question) }],
+      temperature: 0,
+      stream: false,
+    }),
+  });
+  if (!r.ok) throw new Error('it answered ' + r.status + ': ' + (await r.text()).slice(0, 200));
+  const j = await r.json();
+  return { reply: String(((j.choices && j.choices[0] && j.choices[0].message) || {}).content || '').trim() };
 }
 
 // ---- WHAT IS KEPT OF IT
@@ -321,7 +333,17 @@ export function wikiScore(root, of = null) {
     searchesEach: n ? rows.reduce((a, r) => a + (r.searches || []).length, 0) / n : null,
     neverSearched: rows.filter((r) => !(r.searches || []).length).length,
     outOfRoom: rows.filter((r) => r.outOfRoom).length,
-    nudged: rows.filter((r) => r.nudged).length,
+    // (the control: the same questions with no tool. What searching added is the one less the other, on the same questions)
+    closed: n
+      ? {
+          value: rows.filter((r) => holds(r.closed, r.gold)).length / n,
+          exactMatch: rows.filter((r) => exactMatch(r.closed, r.gold)).length / n,
+          f1: rows.reduce((a, r) => a + f1Of(r.closed, r.gold), 0) / n,
+        }
+      : null,
+    gain: n ? value - rows.filter((r) => holds(r.closed, r.gold)).length / n : null,
+    // (of the questions it answered without searching, how many it had right: what its own memory was worth with the tool there)
+    rightUnsearched: rows.filter((r) => !(r.searches || []).length && r.holds).length,
   };
 }
 
@@ -358,18 +380,20 @@ export async function wikiRun({
     for (const q of qs) {
       if (done.has(q.id)) continue;
       if (halted()) return { ok: false, why: 'stopped' };
+      // (the control first, in a conversation of its own: nothing found by searching can reach it)
+      const shut = await askClosed({ base, question: q.question, post });
       const got = await askOne({ base, search, question: q.question, post });
       const row = {
         id: q.id,
         question: q.question,
         gold: q.answer,
+        closed: shut.reply,
         reply: got.reply,
         em: exactMatch(got.reply, q.answer),
         f1: f1Of(got.reply, q.answer),
         holds: holds(got.reply, q.answer),
         steps: got.steps,
         searches: got.searches,
-        ...(got.nudged ? { nudged: true } : {}),
         ...(got.outOfRoom ? { outOfRoom: true } : {}),
         type: q.type,
         level: q.level,
@@ -389,6 +413,7 @@ export async function wikiRun({
           exactMatch: n ? rows.filter((r) => r.em).length / n : null,
           f1: n ? rows.reduce((a, r) => a + r.f1, 0) / n : null,
           holds: n ? rows.filter((r) => r.holds).length / n : null,
+          closedHolds: n ? rows.filter((r) => holds(r.closed, r.gold)).length / n : null,
           sample: WIKI.sample,
           corpus: WIKI.files.corpus,
           questions: WIKI.files.questions,

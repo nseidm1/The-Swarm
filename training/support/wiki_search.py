@@ -179,7 +179,8 @@ def search(con, words, k):
     chars = int(WIKI["search"]["chars"])
     # (ties broken by the paragraph's place in the corpus, so the order is the same on every machine)
     rows = con.execute("SELECT title, text FROM docs WHERE docs MATCH ? ORDER BY bm25(docs), rowid LIMIT ?", (m, k)).fetchall()
-    return [{"title": t, "text": x[:chars]} for t, x in rows]
+    # (chars 0: a passage whole)
+    return [{"title": t, "text": x[:chars] if chars > 0 else x} for t, x in rows]
 
 
 def serve(d, port):

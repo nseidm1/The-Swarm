@@ -14645,22 +14645,31 @@ const Q = [{ role: 'user', content: 'What is six times seven?' }];
     type: 'function',
     function: { name: 'search', arguments: JSON.stringify({ query }) },
   });
-  // answers at once, and again when told to search first: the first answer is handed back once, the second is taken; the
-  // question is put with the tool offered
+  // answers at once, without searching: that is its answer, and nothing is handed back to make it search; the question is
+  // put with the tool offered and told it MAY be used
   const a = await W.askOne({ base: 'http://m', search: 'http://s', question: 'Capital of France?', post });
+  // (the control: the same question with no tool offered at all, and words that differ only in what they say of the tool)
+  const shut = await W.askClosed({ base: 'http://m', question: 'Capital of France?', post });
   const atOnce =
     a.reply === 'Paris' &&
     a.steps === 1 &&
     a.searches.length === 0 &&
-    a.nudged === true &&
+    !('nudged' in a) &&
     sent.length === 2 &&
-    sent[1].messages.length === 3 &&
-    sent[1].messages[1].role === 'assistant' &&
-    sent[1].messages[2].content === W.NUDGE &&
+    /you may use it/.test(sent[0].messages[0].content) &&
+    !/do not answer from memory|Search before/i.test(sent[0].messages[0].content) &&
+    shut.reply === 'Paris' &&
+    !('tools' in sent[1]) &&
+    sent[1].messages.length === 1 &&
+    /from what you know/.test(sent[1].messages[0].content) &&
+    // (the question first in both, then what is said of the tool, then the form of the answer, the same words in both)
+    sent[0].messages[0].content.split('\n\n')[0] === 'Question: Capital of France?' &&
+    sent[1].messages[0].content.split('\n\n')[0] === sent[0].messages[0].content.split('\n\n')[0] &&
+    sent[1].messages[0].content.split('\n\n').at(-1) === sent[0].messages[0].content.split('\n\n').at(-1) &&
+    sent[0].messages[0].content.split('\n\n').length === 3 &&
     sent[0].tools.length === 1 &&
     sent[0].tools[0].function.name === 'search' &&
     sent[0].temperature === 0 &&
-    /Question: Capital of France\?$/.test(sent[0].messages[0].content) &&
     sent[0].messages.length === 1;
   // searches twice, then answers: each call searched, its results handed back as the tool's message, in order
   sent.length = 0;
@@ -14735,7 +14744,7 @@ const Q = [{ role: 'user', content: 'What is six times seven?' }];
     /One\?/.test(body.messages[0].content)
       ? { content: 'Paris.' }
       : /Two\?/.test(body.messages[0].content)
-        ? { content: 'No' }
+        ? { content: body.tools ? 'No' : 'I do not know' }
         : undefined;
   const r1 = await W.wikiRun({ root, base: 'http://m', search: 'http://s', dir, post, onSaid: (t) => said.push(t) });
   const midFiles = W.wikiFiles(root);
@@ -14743,7 +14752,7 @@ const Q = [{ role: 'user', content: 'What is six times seven?' }];
   sent.length = 0;
   model.script = (body) =>
     /Three\?/.test(body.messages[0].content)
-      ? { content: 'The poet A. E. Housman' }
+      ? { content: body.tools ? 'The poet A. E. Housman' : 'Keats' }
       : { content: 'WRONG: asked again' };
   const r2 = await W.wikiRun({ root, base: 'http://m', search: 'http://s', dir, post, onSaid: (t) => said.push(t) });
   const sc = W.wikiScore(root, 3);
@@ -14766,6 +14775,10 @@ const Q = [{ role: 'user', content: 'What is six times seven?' }];
     sc.f1 > 0.5 &&
     /said "No", the answer is "yes"/.test(sc.why.q2) &&
     sc.neverSearched === 3 &&
+    // (the control beside it: with no tool it had one of three, so one more was right with the tool there)
+    Math.abs(sc.closed.value - 1 / 3) < 1e-9 &&
+    Math.abs(sc.gain - 1 / 3) < 1e-9 &&
+    sc.rightUnsearched === 2 &&
     T2.bfclProgress(said.at(-1)).done === 3 &&
     T2.bfclProgress(said.at(-1)).of === 3 &&
     pair.of === 3 &&
@@ -14785,7 +14798,18 @@ const Q = [{ role: 'user', content: 'What is six times seven?' }];
     /^[0-9a-f]{40}$/.test(W.WIKI.files.corpus.rev) &&
     /^[0-9a-f]{40}$/.test(W.WIKI.files.questions.rev) &&
     W.WIKI.sample.n === 300 &&
-    W.WIKI.searches * W.WIKI.search.results * W.WIKI.search.chars <= 8000 &&
+    // (a published budget, not one sized to the swarm: a passage whole, five a search, five searches, and where it is from)
+    W.WIKI.search.chars === 0 &&
+    W.WIKI.search.results === 5 &&
+    W.WIKI.searches === 5 &&
+    /2505\.23794/.test(W.WIKI.budget.from) &&
+    W.WIKI.published.length >= 6 &&
+    W.WIKI.published.every(
+      (x) => x.setup && typeof x.exactMatch === 'number' && /^arXiv \d{4}\.\d{5}, Table \d/.test(x.source),
+    ) &&
+    !/NUDGE|nudged/.test(
+      fs.readFileSync(new URL('../training/support/wiki.mjs', import.meta.url), 'utf8').replace(/^\/\/.*$/gm, ''),
+    ) &&
     /^-wiki[0-9a-f]{10}$/.test(W.wikiPart()) &&
     /ORDER BY bm25\(docs\), rowid/.test(src) &&
     /sha256/.test(src) &&
@@ -14797,7 +14821,7 @@ const Q = [{ role: 'user', content: 'What is six times seven?' }];
       fs.readFileSync(new URL('../training/support/wiki.mjs', import.meta.url), 'utf8').replace(/^\/\/.*$/gm, ''),
     );
   check(
-    "the search test that needs no web: an answer is read as HotpotQA's own script reads it, and a question is right where the reply holds the answer's words (exact match and F1 said beside it); a question is put with one search tool, each search handed back in order, the searches bounded and the answer then asked for with no tool; a conversation that no longer fits is counted and said, any other failure stops the task; a stopped asking carries on from the question it was on; and the corpus, the questions and the search are pinned, with nothing in it that reaches the web or depends on the clock",
+    "the search test that needs no web: an answer is read as HotpotQA's own script reads it, and a question is right where the reply holds the answer's words (exact match and F1 said beside it); a question is put with one search tool that the model may use or not, and nothing is done to make it search; every model also answers the same question with no tool, the control, so that what searching added is said; each search is handed back in order, the searches bounded by a published setting and the answer then asked for with no tool; a conversation that no longer fits is counted and said, any other failure stops the task; a stopped asking carries on from the question it was on; and the corpus, the questions and the search are pinned, with nothing in it that reaches the web or depends on the clock",
     reads && atOnce && twice && bounded && fails && whole && pinned,
     {
       reads,

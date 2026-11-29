@@ -1,5 +1,5 @@
 {
-  "about": "THE SEARCH TEST THAT NEEDS NO WEB (training/evaluate.mjs; training/support/wiki.mjs; training/support/wiki_search.py). A test that searches the live web gives different results from one day to the next and fails when a search engine refuses, so two models asked on different days are not set beside each other fairly. This one is the long-standing open-domain setup: HotpotQA's full-wiki questions (Yang et al., 2018), answered over a fixed copy of Wikipedia's opening paragraphs (the corpus the questions were written against, as the BEIR benchmark distributes it), searched by keyword (BM25, as SQLite's FTS5 computes it), and scored by whether the reply holds the answer's words (the match measure used for models that write sentences), with HotpotQA's own exact match and F1 said beside it. Nothing is asked of the web and nothing is judged by a model. files: what is fetched, each pinned to a revision of its repository and checked against its SHA-256 (training/evaluate.sh fetches them into .work/wiki the first time a run needs them, and builds the index there; nothing of it is in the swarm). sample: which questions are asked, drawn the same on every machine (the questions ordered by the SHA-256 of seed and id, the first n taken). search: how the corpus is searched and what the tool returns. turns: the most steps of searching one question is given, and searches: the most searches in all; then it is asked for its answer with no tool offered. They are small so that a whole conversation fits the 4,096 tokens of context each slot of the swarm is served with (src/catalog.mjs SERVING): five results of 400 characters are about 600 tokens, four searches about 2,400. index: the layout of the index; a change to it builds the index again.",
+  "about": "THE SEARCH TEST THAT NEEDS NO WEB (training/evaluate.mjs; training/support/wiki.mjs; training/support/wiki_search.py). A test that searches the live web gives different results from one day to the next and fails when a search engine refuses, so two models asked on different days are not set beside each other fairly. This one is the long-standing open-domain setup: HotpotQA's full-wiki questions (Yang et al., 2018), answered over a fixed copy of Wikipedia's opening paragraphs (the corpus the questions were written against, as the BEIR benchmark distributes it), searched by keyword (BM25, as SQLite's FTS5 computes it). A question is right where the reply holds the answer's words (the match measure used for models that write sentences); HotpotQA's own exact match and F1 are said beside it. Nothing is asked of the web and nothing is judged by a model. NOTHING IN IT IS FITTED TO THE SWARM, and nothing is done to make a model search. A model is offered the tool and decides for itself. What a search returns and how many a question may make are a published setting (budget), not one sized to the swarm's context: where a conversation no longer fits a model, that question is counted against it and said. And every model also answers the same questions with NO tool (the control), so a result says what searching added over what the model already knew: a large model knows many of these answers, and without the control its score with the tool says little about searching. files: what is fetched, each pinned to a revision of its repository and checked against its SHA-256 (training/evaluate.sh fetches them into .work/wiki the first time a run needs them, and builds the index there; nothing of it is in the swarm). sample: which questions are asked, drawn the same on every machine (the questions ordered by the SHA-256 of seed and id, the first n taken). search: how the corpus is searched and what the tool returns (chars 0: a passage whole). turns and searches: the most steps of searching, and the most searches, one question is given; then it is asked for its answer with no tool offered. published: figures other people measured on HotpotQA, each as its paper states it, set beside ours in a result so that a reader can see where this test stands; none was measured here, and their models, retrievers and corpora differ from ours and from each other. index: the layout of the index; a change to it builds the index again.",
   "host": "https://huggingface.co/datasets",
   "licence": "CC BY-SA 4.0 (both repositories)",
   "files": {
@@ -18,9 +18,65 @@
       "sha256": "78933c0a31a5f7b420d4effdf4cd4eed573b28c6a3da6179dcf7a02b39e51d03"
     }
   },
-  "sample": { "seed": "the-swarm-wiki-1", "n": 300 },
-  "search": { "results": 5, "chars": 400, "tokenize": "porter unicode61 remove_diacritics 2" },
-  "turns": 4,
-  "searches": 4,
+  "sample": {
+    "seed": "the-swarm-wiki-1",
+    "n": 300
+  },
+  "search": {
+    "results": 5,
+    "chars": 0,
+    "tokenize": "porter unicode61 remove_diacritics 2"
+  },
+  "turns": 5,
+  "searches": 5,
+  "budget": {
+    "is": "five passages a search and at most five searches a question",
+    "from": "R3-RAG (arXiv 2505.23794), its evaluation setting: \"We set the retriever's top-k to 5 and limit the maximum number of iterations to 5 during evaluation\"; it reports HotpotQA with BM25 under it"
+  },
+  "published": [
+    {
+      "setup": "ReAct, PaLM-540B, Wikipedia search, at most 7 steps",
+      "exactMatch": 27.4,
+      "source": "arXiv 2210.03629, Table 1"
+    },
+    {
+      "setup": "the same model with no tool (chain of thought)",
+      "exactMatch": 29.4,
+      "source": "arXiv 2210.03629, Table 1"
+    },
+    {
+      "setup": "ReAct backing off to self-consistency, PaLM-540B (its best)",
+      "exactMatch": 35.1,
+      "source": "arXiv 2210.03629, Table 1"
+    },
+    {
+      "setup": "Llama-3.1-8B with no retrieval (chain of thought)",
+      "exactMatch": 27.6,
+      "f1": 38.3,
+      "source": "arXiv 2505.23794, Table 1"
+    },
+    {
+      "setup": "Llama-3.1-8B, retrieval with chain of thought, BM25, top 5",
+      "exactMatch": 38.1,
+      "f1": 49.9,
+      "source": "arXiv 2505.23794, Table 5"
+    },
+    {
+      "setup": "Llama-3.1-8B, ReAct by tool calls, E5 retriever",
+      "exactMatch": 21.2,
+      "f1": 25.8,
+      "source": "arXiv 2505.23794, Table 1"
+    },
+    {
+      "setup": "Qwen2.5-7B with no retrieval",
+      "exactMatch": 19.18,
+      "source": "arXiv 2605.28828, Table 1"
+    },
+    {
+      "setup": "Qwen2.5-7B, plain retrieval",
+      "exactMatch": 31.9,
+      "source": "arXiv 2605.28828, Table 1"
+    }
+  ],
   "index": 1
 }

@@ -6,6 +6,15 @@ What changed, for a person deciding whether to update. Newest first. Versions fo
 
 The first version.
 
+- **The search test is fitted to nothing and makes no model search** (2026-11-29). As first built it told a model
+  to search first and handed back, once, an answer given before any search: on the proof run of LFM3 1.7B the larger
+  model's answer was handed back on 264 of 300 questions, so the test measured that rule. And what a search returned was
+  sized to the swarm's context. Neither would stand: no published protocol hands an answer back, and a test shaped to
+  the system it measures favours it. Now a model is offered the tool and decides; every model also answers the same
+  questions with no tool, and a result says what searching added over what it already knew; a search returns five whole
+  passages and a question may make five, a published setting (R3-RAG's), and a conversation that no longer fits a model
+  counts against it and is said. A result carries figures other people measured on HotpotQA, each from its paper, to
+  set ours beside.
 - **Publish opens a merge request, after asking** (2026-11-29). The SwOA spec's button wrote files into `specs/` and
   left the rest to git. It now reads **Publish as a merge request**: it says what it will do and waits for a yes, then
   commits the SwOA's own files, and only those, to a new branch made from the remote's main branch, pushes it with your

@@ -297,7 +297,8 @@ Berkeley Function-Calling Leaderboard's own package ([`support/bfcl.mjs`](suppor
 are offered the same functions in the same request, and paired on the package's verdict. Search is measured with no web
 ([`wiki.json`](wiki.json), [`support/wiki.mjs`](support/wiki.mjs)): HotpotQA's full-wiki questions, each model offered one
 search tool over a fixed copy of Wikipedia's opening paragraphs, right where its reply holds the answer (HotpotQA's exact match
-and F1 beside it). The corpus is fetched
+and F1 beside it). A model may search or not, as it chooses; every model also answers the same questions with no tool,
+and a result says what searching added; how much a search returns is a published setting, not one sized to the swarm. The corpus is fetched
 and indexed into `.work/wiki` the first time (about 1 GB down, 3 GB of index), so two runs search the same paragraphs. `bash training/evaluate.sh --proof` asks each task at the size a verdict needs.
 
 **How the larger model is served can hide what it can do.** On the function-calling test it is asked two ways, the tools in

@@ -1520,7 +1520,26 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     for (const [k, a] of Object.entries(aloneOf)) {
       if (!keptIn(a.keepM(b), b)) continue;
       const sc = scoreIn(a.keepM(b), b);
-      got[k] = { id: a.m.id, name: a.m.name, value: sc.value, stderr: sc.stderr ?? null, n: sc.n, of: sc.of ?? null };
+      got[k] = {
+        id: a.m.id,
+        name: a.m.name,
+        value: sc.value,
+        stderr: sc.stderr ?? null,
+        n: sc.n,
+        of: sc.of ?? null,
+        // (the search test: what it scored with no tool, what searching added, and how it searched, as for the other two)
+        ...(sc.closed
+          ? {
+              exactMatch: sc.exactMatch,
+              f1: sc.f1,
+              searchesEach: sc.searchesEach,
+              neverSearched: sc.neverSearched,
+              outOfRoom: sc.outOfRoom,
+              closed: sc.closed,
+              gain: sc.gain,
+            }
+          : {}),
+      };
     }
     return Object.keys(got).length ? { alone: got } : {};
   };
@@ -1573,6 +1592,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
                   turns: WIKI.turns,
                   searches: WIKI.searches,
                   scoredBy: "the reply holds the answer's words (the figure); HotpotQA's exact match and F1 beside it",
+                  control:
+                    'every model also answers the same questions with no tool (closed); gain is what searching added',
+                  budget: WIKI.budget,
+                  published: WIKI.published,
                 },
               }
             : {}),
@@ -1617,12 +1640,27 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
       const ss = sbest.score;
       const agree = pairOf(best.score, ss);
       // (the search test that needs no web: its F1, how often the reply held the answer, and how it searched, beside the figure)
-      const lean = ({ value, stderr, n, of, f1, exactMatch, searchesEach, neverSearched, outOfRoom, nudged }) => ({
+      const lean = ({
         value,
         stderr,
         n,
         of,
-        ...(f1 === undefined ? {} : { exactMatch, f1, searchesEach, neverSearched, nudged, outOfRoom }),
+        f1,
+        exactMatch,
+        searchesEach,
+        neverSearched,
+        rightUnsearched,
+        outOfRoom,
+        closed,
+        gain,
+      }) => ({
+        value,
+        stderr,
+        n,
+        of,
+        ...(f1 === undefined
+          ? {}
+          : { exactMatch, f1, searchesEach, neverSearched, rightUnsearched, outOfRoom, closed, gain }),
       });
       row.agree = agree;
       results.push({
