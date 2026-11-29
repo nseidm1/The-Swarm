@@ -6,6 +6,31 @@ What changed, for a person deciding whether to update. Newest first. Versions fo
 
 The first version.
 
+- **Search is measured with no web** (2026-11-28). The search test was the Berkeley leaderboard's web search category,
+  which searches the live web: what it returned changed by the day and it failed when a search engine refused (on the
+  proof run of LFM3 1.7B the swarm read 4 of 100 against the larger model's 47, with two engines timing out or refusing
+  while the swarm was asked). It is replaced by HotpotQA's full-wiki questions (300 of the 7,405, drawn the same on
+  every machine), each model offered one search tool over a fixed copy of Wikipedia's opening paragraphs, searched by
+  keyword. A question is right where the reply holds the answer's words; HotpotQA's own exact match and F1 are said
+  beside it, since exact match counts a right answer wrong for one word more. A model is told to search first, and an answer
+  given before any search is handed back once: asked plainly, the larger model answered from memory and searched for
+  nothing. Evaluating Search fetches the corpus the first time (about 1 GB from Hugging Face, each file checked against
+  its SHA-256) and builds its index here (about 3 GB, two minutes); nothing is asked of the web and no model judges an
+  answer. `training/wiki.json` pins all of it.
+- **The small model by itself is read as the module reads its own** (2026-11-28). A small model served with its
+  thinking off may still write an answer, a stray `</think>`, and its reply again. The module takes that out of every
+  slot's reply; the laid-out baseline did not, so the tag reached the harness inside the answer and the reply was
+  counted unread: 509 of 1,300 replies to the twelve BBH tests, 193 of them with the right answer standing before the
+  tag. A baseline that low flatters the swarm set beside it. The laid-out baseline now has its thinking taken out, and
+  where the answer stands in the test's form before the tag and not after it, that part is read. Which part is read
+  goes by the form alone, never by what the right answer is. Only that baseline is asked again.
+- **A result says what the swarm scores where it has code for the kind of question, and where it has none**
+  (2026-11-28). The module has readers that take some kinds of question apart and work the answer out (who tells the
+  truth, a date so many days on, brackets to close), and ten of the BBH tests are of those kinds. One figure over
+  every test hid that. A result now carries the figures apart (`split`: every test, the tests the module has such code
+  for, the tests it has none for), each with the larger model and the small model by itself beside the swarm. Which
+  tests are which is said in `training/equivalence.json` (`solver`).
+
 - **A reply closed as the examples close keeps the whole answer** (2026-11-28). Where two worked examples both ended
   "the answer is: } >" and "the answer is: } }", the bracket their answers shared was taken for part of the closing
   words, and every answer said after them had a bracket too many: code closed the brackets right and the reply was

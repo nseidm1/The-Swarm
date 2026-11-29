@@ -50,7 +50,7 @@ import {
   askAfterAt,
   roomLeft,
 } from './support/bfcl.mjs';
-import { laidOutAs, withoutRestating } from '../src/read.mjs';
+import { laidOutAs, withoutRestating, withoutThinking, closingForm } from '../src/read.mjs';
 import { askedPart } from './support/asks.mjs';
 import {
   searchOf,
@@ -64,6 +64,18 @@ import {
   searchRecord,
   searchWords,
 } from './support/search.mjs';
+import {
+  WIKI,
+  WIKI_ID,
+  WIKI_NAME,
+  wikiInstalled,
+  wikiIds,
+  openWiki,
+  wikiRun,
+  wikiFiles,
+  wikiScore,
+  wikiPart,
+} from './support/wiki.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '..');
@@ -130,6 +142,46 @@ export function overallOf(results, who = 'swarm') {
   const stderr = Math.sqrt(rows.reduce((a, x) => a + ((x.stderr || 0) * x.n) ** 2, 0)) / n;
   return { value: Math.round(value * 10000) / 10000, stderr: Math.round(stderr * 10000) / 10000, n };
 }
+// THE RESULT, SPLIT BY WHETHER THE MODULE HAS CODE WRITTEN FOR A TEST'S KIND OF QUESTION (training/equivalence.json `solver`).
+// A swarm with a reader for "who tells the truth" is not shown to be clever by a test of who tells the truth: it is shown to
+// have that reader. So one figure over every test hides what a reader most wants to know: what the arrangement adds where no
+// such code exists. A result says both, and the small model by itself beside each, plainly and with its reply laid out (where
+// a task has no layout, a test of tools, its plain score stands for both).
+//   splitOf(results) -> { all, codeFor, noCodeFor }, each { tasks: [task], n, swarm, target, alone, aloneLaid } (figures as
+//   overallOf gives them; alone and aloneLaid are of the first small model, or absent where it was not asked by itself)
+const firstOf = (o) => (o && typeof o === 'object' ? Object.values(o)[0] || null : null);
+export function splitOf(results) {
+  const rows = (results || []).filter((r) => r && r.swarm && r.target);
+  const part = (rs) => {
+    const alone = rs.map((r) => ({ x: firstOf(r.alone) }));
+    const laid = rs.map((r) => ({ x: firstOf(r.aloneForm) || firstOf(r.alone) }));
+    const every = (xs) => xs.length > 0 && xs.every((r) => r.x && r.x.n > 0);
+    // (what a question cost, over the tasks that say: the seconds each side took, and the swarm's calls and tokens)
+    const mean = (pick) => {
+      const xs = rs.map((r) => ({ v: pick(r), n: r.swarm.n })).filter((x) => typeof x.v === 'number' && x.n > 0);
+      const n = xs.reduce((a, x) => a + x.n, 0);
+      return n ? Math.round((xs.reduce((a, x) => a + x.v * x.n, 0) / n) * 10) / 10 : null;
+    };
+    const cost = {
+      targetSeconds: mean((r) => (r.secondsEach || {}).target),
+      swarmSeconds: mean((r) => (r.secondsEach || {}).swarm),
+      swarmCalls: mean((r) => (r.swarmEach || {}).calls),
+      swarmTokensRead: mean((r) => (r.swarmEach || {}).read),
+      swarmTokensWritten: mean((r) => (r.swarmEach || {}).written),
+    };
+    return {
+      tasks: rs.map((r) => r.task),
+      ...(Object.values(cost).some((v) => v !== null) ? { each: cost } : {}),
+      n: overallOf(rs, 'swarm').n,
+      swarm: overallOf(rs, 'swarm'),
+      target: overallOf(rs, 'target'),
+      ...(every(alone) ? { alone: overallOf(alone, 'x') } : {}),
+      ...(every(laid) ? { aloneLaid: overallOf(laid, 'x') } : {}),
+    };
+  };
+  const has = (r) => Array.isArray(r.solver) && r.solver.length > 0;
+  return { all: part(rows), codeFor: part(rows.filter(has)), noCodeFor: part(rows.filter((r) => !has(r))) };
+}
 // IS ONE FIGURE BEYOND ANOTHER? Only where they differ by more than twice the error of the difference (the two errors put
 // together: the same questions were asked of both, so this errs toward saying nothing). -> { diff, stderr, beyond }
 export function beyondOf(a, b) {
@@ -184,6 +236,8 @@ export const compareRow = (out) => ({
   ...(out.adapterRoles ? { adapterRoles: out.adapterRoles } : {}),
   swarm: overallOf(out.results, 'swarm'),
   target: overallOf(out.results, 'target'),
+  // (the same, apart for the tests the module has code for and those it has none for, with the small model by itself: splitOf)
+  split: splitOf(out.results),
   tasks: (out.results || []).map((r) => ({
     item: r.item,
     task: r.task,
@@ -196,13 +250,18 @@ export const compareRow = (out) => ({
 });
 
 // which harness a benchmark is a task of, as a SwOA's proof names one, and whether it is the tool tests
-export const isToolTest = (b) => b.harness === 'bfcl';
-export const harnessOf = (b) => (isToolTest(b) ? BFCL_ID : HARNESS_ID);
+// (a tool test: one asked with tools in the request, through the tool relay. Two harnesses are: the Berkeley tool tests, and
+// the search test that needs no web, support/wiki.mjs)
+export const isWiki = (b) => b.harness === 'wiki';
+export const isToolTest = (b) => b.harness === 'bfcl' || isWiki(b);
+export const harnessOf = (b) => (isWiki(b) ? WIKI_ID : isToolTest(b) ? BFCL_ID : HARNESS_ID);
 // what a plan needs installed: ['lmeval', 'bfcl', 'searxng'] (training/evaluate.sh installs each the first time). The search is
 // needed where a task searches the web and no other search service is named (SWARM_SEARCH)
 export const needsOf = (plan, env = process.env) => [
-  ...(plan.some((b) => !isToolTest(b)) ? ['lmeval'] : []),
-  ...(plan.some(isToolTest) ? ['bfcl'] : []),
+  // (the search test that needs no web reads its corpus with the first harness's Python: it needs that installed as well)
+  ...(plan.some((b) => !isToolTest(b) || isWiki(b)) ? ['lmeval'] : []),
+  ...(plan.some((b) => isToolTest(b) && !isWiki(b)) ? ['bfcl'] : []),
+  ...(plan.some(isWiki) ? ['wiki'] : []),
   ...(plan.some((b) => b.search) && searchOf(env) === 'searxng' ? ['searxng'] : []),
 ];
 // THE ENGINE THAT SERVED THE LARGER MODEL IS PART OF WHAT ITS ANSWERS ARE. An engine's release mends wrong and empty replies
@@ -253,15 +312,17 @@ export const blockedOf = (b, env = process.env, has = undefined) => (b.search ? 
 // (answers given through one search service are not kept with those given through another)
 // (nor those given a page cut at one length with those given it whole, or cut at another)
 export const searchPart = (b, env = process.env) =>
-  b.search
-    ? '-' +
-      searchOf(env) +
-      (searchOf(env) === 'searxng'
-        ? (PAGE_CHARS ? '-p' + PAGE_CHARS : '') +
-          (RESULTS_MOST ? '-n' + RESULTS_MOST : '') +
-          (PAGE_CHARS ? '-prose' : '')
-        : '')
-    : '';
+  isWiki(b)
+    ? wikiPart()
+    : b.search
+      ? '-' +
+        searchOf(env) +
+        (searchOf(env) === 'searxng'
+          ? (PAGE_CHARS ? '-p' + PAGE_CHARS : '') +
+            (RESULTS_MOST ? '-n' + RESULTS_MOST : '') +
+            (PAGE_CHARS ? '-prose' : '')
+          : '')
+      : '';
 // THE WAYS THE LARGER MODEL IS ASKED A TOOL TEST: with the tools in the request, as the swarm is; and, where the benchmark says so
 // (targetAlsoWritten), with the functions written into the conversation and its calls read from its reply (support/bfcl.mjs says
 // why: a server may return only the first of the calls its model wrote). It is counted by the way it scores higher by, so that a
@@ -317,6 +378,20 @@ export const secondsIn = (dir) => {
   try {
     const j = JSON.parse(fs.readFileSync(path.join(dir, 'seconds.json'), 'utf8'));
     return j.seconds > 0 && j.questions > 0 ? Math.round((j.seconds / j.questions) * 10) / 10 : null;
+  } catch {
+    return null;
+  }
+};
+// WHAT ONE QUESTION COST THE SWARM, from the same file: the calls to its models, and the tokens they read and wrote, a
+// question. A swarm set beside one call to a larger model is not the same result without this (it asks its models several
+// times a question): a result says it beside the seconds. null where the answers were kept before tokens were written down.
+export const costIn = (dir) => {
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(dir, 'seconds.json'), 'utf8'));
+    const t = j.tokens;
+    if (!t || !(j.questions > 0) || !(t.calls > 0)) return null;
+    const each = (x) => Math.round(((Number(x) || 0) / j.questions) * 10) / 10;
+    return { calls: each(t.calls), read: each(t.read), written: each(t.written) };
   } catch {
     return null;
   }
@@ -487,6 +562,45 @@ export const askFormAt = (base) => {
 
 // ASKS:END
 
+// AND THE SMALL MODEL BY ITSELF HAS ITS THINKING TAKEN OUT BEFORE ITS REPLY IS LAID OUT (2026-11-28). A small model served with
+// its thinking off may still write an answer, then a stray </think>, then its reply over again (src/read.mjs withoutThinking: the
+// module takes that out of every slot's reply, by code). The laid-out baseline did not, so the tag reached the harness inside the
+// answer and the reply was counted unread: measured on the proof run of LFM3 1.7B, 509 of its 1,300 laid-out replies to the
+// twelve BBH tests held the tag and were unread, and in 193 of them the right answer stood, in the form the test reads, before
+// the tag. A baseline that loses those to a tag is not the model's score, and a swarm set beside it is flattered.
+//   laidOnly(reply, messages) -> the reply without its thinking, then laid out as formOnly lays one out. Where a stray closing
+//   tag stands in it, the part read is the one after the tag, as the module reads it; unless the part BEFORE the tag closes as
+//   the conversation's earlier replies close (src/read.mjs closingForm: "So the answer is ...") and the part after does not,
+//   in which case that part is read. Which part is read is decided by the form alone, never by what the right answer is.
+// Its answers are kept under a name of their own, made from this code (laidPart), so a change here asks the laid-out baseline
+// again and nothing else: it is not part of how the larger model or the swarm is asked.
+export function laidOnly(reply, messages) {
+  const s = String(reply ?? '');
+  const form = closingForm(messages);
+  const says = (t) => !!form && String(t).toLowerCase().includes(form.lead.toLowerCase());
+  const at = s.search(/<\/think>/i);
+  let part = withoutThinking(s);
+  if (at >= 0) {
+    const before = s
+      .slice(0, at)
+      .replace(/<think>/gi, '')
+      .trim();
+    if (says(before) && !says(part)) part = before;
+  }
+  return formOnly(part, messages);
+}
+export const askLaidAt = (base) => {
+  const ask = askAt(base);
+  return async (messages, body) => laidOnly(await ask(messages, { ...body, stop: undefined }), messages);
+};
+export const laidPart = () =>
+  '-l' +
+  crypto
+    .createHash('sha256')
+    .update(String(laidOnly) + String(askLaidAt) + String(withoutThinking) + String(closingForm))
+    .digest('hex')
+    .slice(0, 8);
+
 // THE ARRANGEMENT OF ONE CLASS, AS A FINGERPRINT: everything of the arrangement but what other classes have of their own
 // (and what says nothing of how a request is answered: `about`, `version`). A request of that class is answered the
 // same by two arrangements that have this in common, whatever else differs between them.
@@ -636,12 +750,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     process.exit(0);
   }
   // the harnesses of this run, in words and as a SwOA's proof names them. A result of the second names its own
-  const harnesses = [...(plan.some((b) => !isToolTest(b)) ? [HARNESS] : []), ...(plan.some(isToolTest) ? [BFCL] : [])];
+  const harnesses = [
+    ...(plan.some((b) => !isToolTest(b)) ? [HARNESS] : []),
+    ...(plan.some((b) => isToolTest(b) && !isWiki(b)) ? [BFCL] : []),
+    ...(plan.some(isWiki) ? [WIKI_NAME] : []),
+  ];
   const HARNESS_NOW = harnesses.join(' and ') || HARNESS;
   const HARNESS_ID_NOW = plan.length && plan.every(isToolTest) ? BFCL_ID : HARNESS_ID;
   // a tool test's questions, in the package's order (asked of it once a run), and how many of them this run asks
   const toolIds = {};
-  const idsFor = (b) => (toolIds[b.category] = toolIds[b.category] || idsOf(b.category));
+  const idsFor = (b) => (toolIds[b.task] = toolIds[b.task] || (isWiki(b) ? wikiIds() : idsOf(b.category)));
   // (answers that are only good for the day they were given are kept by day)
   const TODAY = dayOf();
   const dayPart = (b) => (b.daily ? '-' + TODAY : '');
@@ -790,6 +908,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   // THE SEARCH BEHIND THE WEB SEARCH TEST (support/search.mjs): served here from the first task that needs it to the end of the
   // run, and what it returned kept for the day, so that the larger model and the swarm are given the same results
   const SEARCH_KEPT = searchFolder(EVAL_DIR, TODAY);
+  // AND THE SEARCH OVER THE FIXED CORPUS, for the search test that needs no web (support/wiki.mjs): served for the run as well
+  let wiki = null;
+  const wikiUp = async () => {
+    if (!wiki) {
+      wiki = await openWiki();
+      stopping.push(wiki.stop);
+    }
+    return wiki;
+  };
   let search = null;
   const searchUp = async () => {
     if (!search) {
@@ -835,20 +962,40 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
         return false;
       }
     }
-    const got = await bfclRun({
-      root: out,
-      category: b.category,
-      ids: n ? all.slice(0, n) : null,
-      base,
-      env,
-      onChild: (c) => (child = c),
-      onSaid: (said, step) => {
-        const p = step === 'generate' ? bfclProgress(said) : null;
-        if (p && p.of) row.done = p.done;
-        row.whole = wholeOf(row);
-        write();
-      },
-    });
+    const progress = (said, step) => {
+      const p = step === 'generate' ? bfclProgress(said) : null;
+      if (p && p.of) row.done = p.done;
+      row.whole = wholeOf(row);
+      write();
+    };
+    let wikiAt = null;
+    if (isWiki(b)) {
+      try {
+        wikiAt = (await wikiUp()).base;
+      } catch (e) {
+        Object.assign(row, { state: 'failed', why: String((e && e.message) || e).slice(0, 240), seconds: 0 });
+        write(true);
+        return false;
+      }
+    }
+    const got = isWiki(b)
+      ? await wikiRun({
+          root: out,
+          ids: n ? all.slice(0, n) : null,
+          base,
+          search: wikiAt,
+          onSaid: (said) => progress(said, 'generate'),
+          halted: () => halted,
+        })
+      : await bfclRun({
+          root: out,
+          category: b.category,
+          ids: n ? all.slice(0, n) : null,
+          base,
+          env,
+          onChild: (c) => (child = c),
+          onSaid: progress,
+        });
     row.seconds = (Date.now() - row.started) / 1000;
     if (got.ok) {
       row.state = 'done';
@@ -1004,15 +1151,29 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   };
 
   // what is kept of a task in a folder (its files, or null where it was not asked to the end), and its score from them
-  const keptIn = (dir, b) => (isToolTest(b) ? bfclFiles(dir, b.category) : filesOf(dir, b.task));
+  const keptIn = (dir, b) =>
+    isWiki(b) ? wikiFiles(dir) : isToolTest(b) ? bfclFiles(dir, b.category) : filesOf(dir, b.task);
   const scoreIn = (dir, b) =>
-    isToolTest(b) ? bfclScore(dir, b.category, idsFor(b).length) : scoreOf(filesOf(dir, b.task).results, b);
+    isWiki(b)
+      ? wikiScore(dir, idsFor(b).length)
+      : isToolTest(b)
+        ? bfclScore(dir, b.category, idsFor(b).length)
+        : scoreOf(filesOf(dir, b.task).results, b);
 
   if (!plan.length) {
     end('failed', 'None of the bodies of work named has a benchmark');
     process.exit(1);
   }
-  if (plan.some(isToolTest) && !bfclInstalled()) {
+  if (plan.some(isWiki) && !wikiInstalled()) {
+    end(
+      'failed',
+      'The corpus behind the search test is not here (' +
+        WIKI_NAME +
+        '): training/evaluate.sh fetches it and builds its index the first time',
+    );
+    process.exit(1);
+  }
+  if (plan.some((b) => isToolTest(b) && !isWiki(b)) && !bfclInstalled()) {
     end('failed', 'The tool tests are not installed (' + BFCL + '): training/evaluate.sh installs them the first time');
     process.exit(1);
   }
@@ -1167,7 +1328,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
         );
       // (and the same model with its reply laid out and nothing more: formOnly. Not a test of calling tools, which has no layout)
       const whoF = who + '-form';
-      const keepF = (b) => path.join(EVAL_DIR, 'alone-form', path.relative(path.join(EVAL_DIR, 'alone'), keepM(b)));
+      const keepF = (b) =>
+        path.join(EVAL_DIR, 'alone-form', path.relative(path.join(EVAL_DIR, 'alone'), keepM(b)) + laidPart());
       // (ONE MODEL IN TWO PLACES IS ONE MODEL BY ITSELF: its answers are kept by the model, so the second place has nothing to
       // ask once the first has been. It is given rows, and a name on the page, only if it comes to be asked after all)
       const same = Object.values(aloneOf).some((o) => o.m.id === m.id);
@@ -1304,7 +1466,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
       if (need.length) await askAll(who, askAt(r.base), askToolsAt(r.base, { model: 'swarm-' + k }), need, keepM);
       if (needF.length) {
         for (const b of needF) fs.rmSync(keepF(b), { recursive: true, force: true });
-        await askAll(whoF, askFormAt(r.base), askToolsAt(r.base, { model: 'swarm-' + k }), needF, keepF);
+        await askAll(whoF, askLaidAt(r.base), askToolsAt(r.base, { model: 'swarm-' + k }), needF, keepF);
       }
       await r.stop();
       if (halted) await never();
@@ -1322,7 +1484,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   // (the seconds a question each side took over a task, where that was kept with its answers: secondsIn)
   const secondsFor = (targetDir, swarmDir) => {
     const got = { target: secondsIn(targetDir), swarm: secondsIn(swarmDir) };
-    return got.target || got.swarm ? { secondsEach: got } : {};
+    const cost = costIn(swarmDir);
+    return { ...(got.target || got.swarm ? { secondsEach: got } : {}), ...(cost ? { swarmEach: cost } : {}) };
   };
   // (each model's score on a task, where its answers to it are kept: { key: { id, name, value, stderr, n, of } })
   const aloneUnread = (b) => {
@@ -1363,6 +1526,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   };
 
   if (search) await search.stop();
+  // (and the search over the fixed corpus: it was left serving after a first trial ended, 2026-11-28)
+  if (wiki) await wiki.stop();
   if (halted) await never();
   // AND EACH QUESTION'S TWO ANSWERS COMPARED
   live.phase = 'comparing';
@@ -1396,8 +1561,21 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     // (a result of the second harness names it, and the tools each model was offered; one that searches, the search behind them)
     const from = isToolTest(b)
       ? {
-          harnessId: BFCL_ID,
+          harnessId: harnessOf(b),
           ...(b.daily ? { askedOn: TODAY } : {}),
+          ...(isWiki(b)
+            ? {
+                wiki: {
+                  corpus: WIKI.files.corpus,
+                  questions: WIKI.files.questions,
+                  sample: WIKI.sample,
+                  search: WIKI.search,
+                  turns: WIKI.turns,
+                  searches: WIKI.searches,
+                  scoredBy: "the reply holds the answer's words (the figure); HotpotQA's exact match and F1 beside it",
+                },
+              }
+            : {}),
           ...(b.search
             ? {
                 tools: b.tools + ', the search behind them ' + searchWords(),
@@ -1438,7 +1616,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
       const sbest = sways.find((w) => w.way === swarmWayOf[b.item]) || sways[0];
       const ss = sbest.score;
       const agree = pairOf(best.score, ss);
-      const lean = ({ value, stderr, n, of }) => ({ value, stderr, n, of });
+      // (the search test that needs no web: its F1, how often the reply held the answer, and how it searched, beside the figure)
+      const lean = ({ value, stderr, n, of, f1, exactMatch, searchesEach, neverSearched, outOfRoom, nudged }) => ({
+        value,
+        stderr,
+        n,
+        of,
+        ...(f1 === undefined ? {} : { exactMatch, f1, searchesEach, neverSearched, nudged, outOfRoom }),
+      });
       row.agree = agree;
       results.push({
         ...b,
@@ -1515,6 +1700,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     targetEngine: engine,
     swarmEngine,
     seconds: (Date.now() - live.startedAt) / 1000,
+    split: splitOf(results),
     results,
   };
   fs.writeFileSync(path.join(EVAL_DIR, 'results.json'), JSON.stringify(out, null, 2));

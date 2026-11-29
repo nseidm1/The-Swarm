@@ -5,7 +5,8 @@
 # With no --items it asks every body of work that has a standard task.
 # First what it needs: the harnesses its tasks are measured by, each installed here the first time (lm-evaluation-harness
 # 0.4.13 in .work/lmeval; for calling functions and searching, the tool tests, bfcl-eval 2026.3.23, in .work/bfcl; and for the
-# web search test the search that stands behind it, SearXNG at a pinned revision, in .work/searxng), the configured
+# web search test the search that stands behind it, SearXNG at a pinned revision, in .work/searxng; for the search test that
+# needs no web, a fixed copy of Wikipedia and its index, in .work/wiki), the configured
 # models (training/setup.mjs, as a training session readies them) and the decider, loaded for this run and unloaded when it ends.
 # A training session and an evaluation cannot run at once: each needs the models, and the memory, to itself.
 set -e
@@ -87,6 +88,20 @@ if [ -n "$NEED_LMEVAL" ] && ! "$L/venv/bin/python" -I -c 'import lm_eval' 2>/dev
   fi
   "$L/venv/bin/python" -I -c 'import lm_eval' || { say "lm-evaluation-harness did not install: the log says why"; exit 1; }
 fi
+case " $NEEDS " in *" wiki "*)
+  # THE FIXED COPY OF WIKIPEDIA BEHIND THE SEARCH TEST THAT NEEDS NO WEB (training/wiki.json pins it; training/support/wiki_search.py):
+  # about 1 GB fetched from Hugging Face the first time, each file checked against its SHA-256, and an index of about 3 GB built
+  # from it here (a few minutes), all in .work/wiki. It runs on the first harness's Python, which is installed above. A fetch that
+  # was interrupted carries on where it stopped; one already here, and whole, is not fetched again.
+  W="$ROOT/.work/wiki"
+  if ! "$L/venv/bin/python" -I training/support/wiki_search.py ready "$W" 2>/dev/null; then
+    say "Fetching the fixed copy of Wikipedia behind the search test into .work/wiki (once, about 1 GB)"
+    "$L/venv/bin/python" -I training/support/wiki_search.py fetch "$W" || { say "The corpus behind the search test could not be fetched: the log says why"; exit 1; }
+    "$L/venv/bin/python" -I training/support/wiki_search.py sample "$W" || { say "The search test's questions could not be drawn: the log says why"; exit 1; }
+    say "Building the search index over it (once, a few minutes)"
+    "$L/venv/bin/python" -I training/support/wiki_search.py index "$W" || { say "The search index could not be built: the log says why"; exit 1; }
+  fi ;;
+esac
 "$NODE" training/support/recover.mjs reap
 say "Making the configured models ready (fetching any that are missing)"
 "$NODE" training/setup.mjs > .work/eval/setup.out 2>&1 || { cat .work/eval/setup.out; say "Not ready: $(grep -i failed .work/eval/setup.out | head -1 | tr -d '"\\')"; exit 1; }

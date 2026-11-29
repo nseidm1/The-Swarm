@@ -1,5 +1,5 @@
 {
-  "about": "THE BODIES OF WORK THE SWARM IS TRAINED AND MEASURED ON. Each entry names the kinds of question (training/tasks.mjs) that make it up. A pass of training asks the kinds of every one of them. Nothing is chosen: the module picks its arrangement by the class of a request, not by the body of work, and a change is kept when its class got better with no kind falling, so a kind a pass does not ask is a kind nothing protects. A pass ends on the questions it began with; an entry added here is asked from the next pass on. The questions a person wrote for one (training/questions/<id>.json) are asked beside the ones made. benchmarks: how the swarm is EVALUATED on it, apart from training (training/evaluate.mjs, the page's Evaluate the swarm): standard tasks of EleutherAI's lm-evaluation-harness, each asked of the larger model and of the swarm, and compared answer by answer. task: the harness's name for it; metric and filter: the score the harness reports for it, and the answers that score is taken from; compare: what makes two answers equivalent (answer: the same answer, as the harness extracts it; verdict: the same pass or fail on the task's own tests; instructions: the same instructions followed and broken). Training never asks a benchmark's question. harness: where it says \"bfcl\", the task is a category of the Berkeley Function-Calling Leaderboard (training/support/bfcl.mjs), not of lm-evaluation-harness: category is the package's name for it, tools says what each model is offered, targetAlsoWritten has the larger model asked a second way as well, the functions written into the conversation and its calls read from its reply, and counted, over the whole body of work, by the way it scores higher by (a server may return only the first of the calls its model wrote), search says the test runs searches of the web, through the search service training/search.json names (a SearXNG served here, unless another is named), and daily says its answers are only set beside each other where both were given on the same day. trains: the body of work whose kinds are training's own questions of what the task measures, where that is not the body it is listed under (IFEval measures following instructions, which the kinds of Instructions train): where a proof finds the swarm short on the capability, those are the kinds the next pass asks more of (training/support/emphasis.mjs). proofN: how many of the task's questions a proof run asks (evaluate.sh --proof; 0: every one), sized so that a body of work's tasks together come to five hundred questions or more, which is what a verdict on it needs, and never fewer than a hundred of one task, which is what a result needs to count as proof (docs/swoa-parity.md). since: the day a kind was added, for a kind added after passes had been measured. A class's figures are then told twice: of every kind, and of the kinds as they were (the kinds with no day here), so that an earlier figure is set beside one of its own measure.",
+  "about": "THE BODIES OF WORK THE SWARM IS TRAINED AND MEASURED ON. Each entry names the kinds of question (training/tasks.mjs) that make it up. A pass of training asks the kinds of every one of them. Nothing is chosen: the module picks its arrangement by the class of a request, not by the body of work, and a change is kept when its class got better with no kind falling, so a kind a pass does not ask is a kind nothing protects. A pass ends on the questions it began with; an entry added here is asked from the next pass on. The questions a person wrote for one (training/questions/<id>.json) are asked beside the ones made. benchmarks: how the swarm is EVALUATED on it, apart from training (training/evaluate.mjs, the page's Evaluate the swarm): standard tasks of EleutherAI's lm-evaluation-harness, each asked of the larger model and of the swarm, and compared answer by answer. task: the harness's name for it; metric and filter: the score the harness reports for it, and the answers that score is taken from; solver: the module has code written for this test's KIND of question (src/instruments.mjs and src/forms.mjs, by their ids: a reader that takes the question apart and works the answer out), so a result says what the swarm came to on the tests it has such code for and on the tests it has none for, apart (training/evaluate.mjs splitOf). It is said by the kind of question, not by whether the code answered a given one. compare: what makes two answers equivalent (answer: the same answer, as the harness extracts it; verdict: the same pass or fail on the task's own tests; instructions: the same instructions followed and broken). Training never asks a benchmark's question. harness: where it says \"bfcl\", the task is a category of the Berkeley Function-Calling Leaderboard (training/support/bfcl.mjs), not of lm-evaluation-harness: category is the package's name for it, tools says what each model is offered, targetAlsoWritten has the larger model asked a second way as well, the functions written into the conversation and its calls read from its reply, and counted, over the whole body of work, by the way it scores higher by (a server may return only the first of the calls its model wrote), search says the test runs searches of the web, through the search service training/search.json names (a SearXNG served here, unless another is named), and daily says its answers are only set beside each other where both were given on the same day. trains: the body of work whose kinds are training's own questions of what the task measures, where that is not the body it is listed under (IFEval measures following instructions, which the kinds of Instructions train): where a proof finds the swarm short on the capability, those are the kinds the next pass asks more of (training/support/emphasis.mjs). proofN: how many of the task's questions a proof run asks (evaluate.sh --proof; 0: every one), sized so that a body of work's tasks together come to five hundred questions or more, which is what a verdict on it needs, and never fewer than a hundred of one task, which is what a result needs to count as proof (docs/swoa-parity.md). since: the day a kind was added, for a kind added after passes had been measured. A class's figures are then told twice: of every kind, and of the kinds as they were (the kinds with no day here), so that an earlier figure is set beside one of its own measure.",
   "targets": [
     {
       "id": "crew",
@@ -97,6 +97,7 @@
         },
         {
           "task": "bbh_cot_fewshot_multistep_arithmetic_two",
+          "solver": ["sum"],
           "proofN": 200,
           "name": "BBH multistep arithmetic",
           "metric": "exact_match",
@@ -113,6 +114,7 @@
       "benchmarks": [
         {
           "task": "bbh_cot_fewshot_logical_deduction_three_objects",
+          "solver": ["row", "order"],
           "proofN": 100,
           "name": "BBH logical deduction",
           "metric": "exact_match",
@@ -121,6 +123,7 @@
         },
         {
           "task": "bbh_cot_fewshot_date_understanding",
+          "solver": ["date"],
           "proofN": 100,
           "name": "BBH date understanding",
           "metric": "exact_match",
@@ -129,6 +132,7 @@
         },
         {
           "task": "bbh_cot_fewshot_temporal_sequences",
+          "solver": ["free"],
           "proofN": 100,
           "name": "BBH temporal sequences",
           "metric": "exact_match",
@@ -137,6 +141,7 @@
         },
         {
           "task": "bbh_cot_fewshot_web_of_lies",
+          "solver": ["lies"],
           "proofN": 100,
           "name": "BBH web of lies",
           "metric": "exact_match",
@@ -145,6 +150,7 @@
         },
         {
           "task": "bbh_cot_fewshot_formal_fallacies",
+          "solver": ["valid"],
           "proofN": 100,
           "name": "BBH formal fallacies",
           "metric": "exact_match",
@@ -161,6 +167,7 @@
       "benchmarks": [
         {
           "task": "bbh_cot_fewshot_word_sorting",
+          "solver": ["sorted"],
           "proofN": 100,
           "name": "BBH word sorting",
           "metric": "exact_match",
@@ -169,6 +176,7 @@
         },
         {
           "task": "bbh_cot_fewshot_dyck_languages",
+          "solver": ["closed"],
           "proofN": 100,
           "name": "BBH Dyck languages",
           "metric": "exact_match",
@@ -185,6 +193,7 @@
         },
         {
           "task": "bbh_cot_fewshot_tracking_shuffled_objects_three_objects",
+          "solver": ["track"],
           "proofN": 100,
           "name": "BBH shuffled objects",
           "metric": "exact_match",
@@ -201,6 +210,7 @@
         },
         {
           "task": "bbh_cot_fewshot_boolean_expressions",
+          "solver": ["truth"],
           "proofN": 100,
           "name": "BBH boolean expressions",
           "metric": "exact_match",
@@ -301,35 +311,18 @@
       "kinds": ["search"],
       "benchmarks": [
         {
-          "task": "bfcl_web_search_base",
-          "harness": "bfcl",
-          "category": "web_search_base",
+          "task": "hotpotqa_fullwiki_search",
+          "harness": "wiki",
           "proofN": 0,
-          "name": "BFCL web search",
-          "metric": "accuracy",
+          "name": "HotpotQA with a search tool",
+          "metric": "answer_in_reply",
           "filter": "none",
           "compare": "verdict",
-          "tools": "search_engine_query and fetch_url_content",
-          "search": true,
-          "daily": true,
-          "targetAlsoAfter": true
-        },
-        {
-          "task": "bfcl_web_search_no_snippet",
-          "harness": "bfcl",
-          "category": "web_search_no_snippet",
-          "proofN": 0,
-          "name": "BFCL web search, no snippets",
-          "metric": "accuracy",
-          "filter": "none",
-          "compare": "verdict",
-          "tools": "search_engine_query and fetch_url_content",
-          "search": true,
-          "daily": true,
-          "targetAlsoAfter": true
+          "tools": "search, over a fixed copy of Wikipedia's opening paragraphs",
+          "targetAlsoWritten": true
         }
       ],
-      "benchmarksNote": "the web search part of the Berkeley Function-Calling Leaderboard, the same search tool given to the larger model and to the swarm. Its searches go to a SearXNG served on this machine for the run (no key; installed the first time), each query's results kept for the day so that both are given the same. Both are asked on the same day"
+      "benchmarksNote": "HotpotQA's full-wiki questions (300 of its 7,405, drawn the same on every machine), each model offered one search tool over a fixed copy of Wikipedia's opening paragraphs and scored by whether its reply holds the answer, with HotpotQA's own exact match and F1 beside it (training/wiki.json pins the corpus, the questions and the search; training/support/wiki.mjs asks them). Nothing is asked of the web, so two runs search the same paragraphs. It stands where the Berkeley web search test stood until 2026-11-28: that one searched the live web, and its results changed by the day and failed when a search engine refused"
     }
   ],
   "since": {

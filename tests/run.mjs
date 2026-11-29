@@ -9999,13 +9999,42 @@ const Q = [{ role: 'user', content: 'What is six times seven?' }];
   const EQ = JSON.parse(fs.readFileSync(new URL('../training/equivalence.json', import.meta.url), 'utf8'));
   const plan = E.planOf(EQ.targets, ['instructions', 'tools', 'search']);
   const tool = plan.find((b) => b.task === 'bfcl_simple_python');
-  const web = plan.find((b) => b.task === 'bfcl_web_search_base');
+  const web = {
+    // (the Berkeley web search test, as a task that searches the live web is described: it left the bodies of work on
+    // 2026-11-28 for the search test that needs no web, and what serves such a task is still here and still checked)
+    task: 'bfcl_web_search_base',
+    harness: 'bfcl',
+    category: 'web_search_base',
+    name: 'BFCL web search',
+    compare: 'verdict',
+    tools: 'search_engine_query and fetch_url_content',
+    search: true,
+    daily: true,
+    targetAlsoAfter: true,
+    item: 'search',
+  };
+  const wikiTest = plan.find((b) => b.task === 'hotpotqa_fullwiki_search');
   const ifeval = plan.find((b) => b.task === 'ifeval');
   const toolsN = plan.filter((b) => b.item === 'tools').reduce((n, b) => n + E.sizeOf(b, { proof: true }), 0);
   check(
     'a body of work may be measured by the tool tests: its tasks say so, name the package category and what each model is offered; a plan says what it needs installed, the search behind a web search test among it; calling functions is asked about five hundred questions for a proof; and a search test with no search behind it is not asked, and says why',
-    JSON.stringify(E.needsOf(plan, {})) === JSON.stringify(['lmeval', 'bfcl', 'searxng']) &&
-      JSON.stringify(E.needsOf(plan, { SWARM_SEARCH: 'serpapi' })) === JSON.stringify(['lmeval', 'bfcl']) &&
+    JSON.stringify(E.needsOf([...plan, web], {})) === JSON.stringify(['lmeval', 'bfcl', 'wiki', 'searxng']) &&
+      JSON.stringify(E.needsOf([...plan, web], { SWARM_SEARCH: 'serpapi' })) ===
+        JSON.stringify(['lmeval', 'bfcl', 'wiki']) &&
+      // (the search test that needs no web: a tool test of its own harness, which needs its corpus and the first harness's
+      // Python, never the web's search, and whose answers are kept under what makes two askings the same test)
+      JSON.stringify(E.needsOf(E.planOf(EQ.targets, ['search']), {})) === JSON.stringify(['lmeval', 'wiki']) &&
+      !!wikiTest &&
+      E.isToolTest(wikiTest) &&
+      E.isWiki(wikiTest) &&
+      !E.isWiki(tool) &&
+      E.harnessOf(wikiTest).name === 'hotpotqa-fullwiki' &&
+      !wikiTest.search &&
+      !wikiTest.daily &&
+      E.blockedOf(wikiTest, {}, { installed: false }) === '' &&
+      /^-wiki[0-9a-f]{10}$/.test(E.searchPart(wikiTest, {})) &&
+      JSON.stringify(E.waysOf(wikiTest)) === JSON.stringify(['tools', 'written']) &&
+      JSON.stringify(E.swarmWaysOf(wikiTest)) === JSON.stringify(['tools']) &&
       JSON.stringify(E.needsOf(E.planOf(EQ.targets, ['instructions']), {})) === JSON.stringify(['lmeval']) &&
       JSON.stringify(E.needsOf(E.planOf(EQ.targets, ['tools']), {})) === JSON.stringify(['bfcl']) &&
       E.isToolTest(tool) &&
@@ -10014,7 +10043,7 @@ const Q = [{ role: 'user', content: 'What is six times seven?' }];
       E.harnessOf(ifeval).name === 'lm-evaluation-harness' &&
       tool.category === 'simple_python' &&
       toolsN === 500 &&
-      plan.filter(E.isToolTest).every((b) => b.tools && b.category && b.compare === 'verdict') &&
+      plan.filter(E.isToolTest).every((b) => b.tools && (b.category || E.isWiki(b)) && b.compare === 'verdict') &&
       // (a search test is asked through the search this machine serves, with no key; it is not asked where that is not
       // installed, nor, where the other service is named, without that service's key)
       E.blockedOf(web, {}, { installed: true }) === '' &&
@@ -10260,7 +10289,21 @@ const Q = [{ role: 'user', content: 'What is six times seven?' }];
   const a2 = await askW({ messages: [{ role: 'user', content: 'Hello.' }], tools });
   await new Promise((ok) => srv.close(ok));
   const fn = plan.find((b) => b.task === 'bfcl_parallel');
-  const web = plan.find((b) => b.task === 'bfcl_web_search_base');
+  const web = {
+    // (the Berkeley web search test, as a task that searches the live web is described: it left the bodies of work on
+    // 2026-11-28 for the search test that needs no web, and what serves such a task is still here and still checked)
+    task: 'bfcl_web_search_base',
+    harness: 'bfcl',
+    category: 'web_search_base',
+    name: 'BFCL web search',
+    compare: 'verdict',
+    tools: 'search_engine_query and fetch_url_content',
+    search: true,
+    daily: true,
+    targetAlsoAfter: true,
+    item: 'search',
+  };
+  const wikiTest = plan.find((b) => b.task === 'hotpotqa_fullwiki_search');
   // (what the larger model first measured scored, 20 questions a task: written is the better over the four tasks that need a
   // call and the worse on the one that needs none; it is counted by one way for the whole body of work)
   // THE FORM OF THE ANSWER SAID AFTER THE QUESTION (the web search test): the system message's words, unchanged, at the end of the
@@ -14549,6 +14592,302 @@ const Q = [{ role: 'user', content: 'What is six times seven?' }];
       /carry\.done\(\);/.test(classesSrc) &&
       !/teacher = await B\.openAlone\('target'\);\n\s+by = /.test(classesSrc),
     { askedCount, size: again.size, taken: again.taken },
+  );
+}
+
+// ---- THE SEARCH TEST THAT NEEDS NO WEB (training/wiki.json; training/support/wiki.mjs; training/support/wiki_search.py): HotpotQA's
+// full-wiki questions over a fixed copy of Wikipedia. Checked here with no model, no corpus and no web: how an answer is read
+// (HotpotQA's own script), the loop one question is asked by, what is kept, and that a stopped asking carries on
+{
+  const W = await import('../training/support/wiki.mjs');
+  const reads =
+    W.normalize('The  Eiffel-Tower!') === 'eiffeltower' &&
+    W.normalize('An apple, a day') === 'apple day' &&
+    W.exactMatch('the A. E. Housman.', 'A. E. Housman') &&
+    !W.exactMatch('It was A. E. Housman', 'A. E. Housman') &&
+    W.holds('It was A. E. Housman, the poet.', 'A. E. Housman') &&
+    !W.holds('Housman', 'A. E. Housman') &&
+    W.exactMatch('Yes.', 'yes') &&
+    W.f1Of('yes it is', 'yes') === 0 &&
+    W.holds('Yes, it is.', 'yes') &&
+    !W.holds('It is not: no.', 'no') &&
+    !W.holds('No, though some say yes.', 'yes') &&
+    W.holds('A. E. Housman (Alfred Edward Housman)', 'A. E. Housman') &&
+    W.f1Of('Helsinki', 'Helsinki, Finland') > 0.66 &&
+    W.f1Of('Helsinki', 'Helsinki, Finland') < 0.67 &&
+    W.f1Of('Oslo', 'Helsinki, Finland') === 0 &&
+    W.f1Of('', 'x') === 0;
+  // a model behind a relay, and the search, both stand-ins: what each was sent is kept
+  const sent = [];
+  const searched = [];
+  const model = { script: () => ({ content: 'Paris' }) };
+  const post = async (url, init) => {
+    if (String(url).includes('/search?')) {
+      const q = new URL(url).searchParams.get('q');
+      searched.push(q);
+      return { ok: true, status: 200, json: async () => [{ title: 'T ' + q, text: 'about ' + q }] };
+    }
+    const body = JSON.parse(init.body);
+    sent.push(body);
+    const out = model.script(body, sent.length);
+    if (out === null)
+      return {
+        ok: false,
+        status: 502,
+        text: async () =>
+          '{"error":{"message":"it answered 400: request (4812 tokens) exceeds the available context size (4096 tokens)"}}',
+      };
+    if (out === undefined) return { ok: false, status: 502, text: async () => '{"error":{"message":"fetch failed"}}' };
+    return { ok: true, status: 200, json: async () => ({ choices: [{ message: out }] }) };
+  };
+  const call = (id, query) => ({
+    id,
+    type: 'function',
+    function: { name: 'search', arguments: JSON.stringify({ query }) },
+  });
+  // answers at once, and again when told to search first: the first answer is handed back once, the second is taken; the
+  // question is put with the tool offered
+  const a = await W.askOne({ base: 'http://m', search: 'http://s', question: 'Capital of France?', post });
+  const atOnce =
+    a.reply === 'Paris' &&
+    a.steps === 1 &&
+    a.searches.length === 0 &&
+    a.nudged === true &&
+    sent.length === 2 &&
+    sent[1].messages.length === 3 &&
+    sent[1].messages[1].role === 'assistant' &&
+    sent[1].messages[2].content === W.NUDGE &&
+    sent[0].tools.length === 1 &&
+    sent[0].tools[0].function.name === 'search' &&
+    sent[0].temperature === 0 &&
+    /Question: Capital of France\?$/.test(sent[0].messages[0].content) &&
+    sent[0].messages.length === 1;
+  // searches twice, then answers: each call searched, its results handed back as the tool's message, in order
+  sent.length = 0;
+  searched.length = 0;
+  model.script = (body, n) =>
+    n === 1
+      ? { tool_calls: [call('c1', 'first')] }
+      : n === 2
+        ? { tool_calls: [call('c2', 'second')] }
+        : { content: ' Lyon ' };
+  const b = await W.askOne({ base: 'http://m', search: 'http://s', question: 'Q', post });
+  const tm = sent[2].messages;
+  const twice =
+    b.reply === 'Lyon' &&
+    b.steps === 3 &&
+    JSON.stringify(b.searches) === JSON.stringify(['first', 'second']) &&
+    JSON.stringify(searched) === JSON.stringify(['first', 'second']) &&
+    tm.length === 5 &&
+    tm[1].role === 'assistant' &&
+    tm[1].tool_calls[0].id === 'c1' &&
+    tm[2].role === 'tool' &&
+    tm[2].tool_call_id === 'c1' &&
+    JSON.parse(tm[2].content).results[0].title === 'T first' &&
+    tm[4].tool_call_id === 'c2';
+  // never stops searching: the searches past the most allowed are not run, and it is asked once more with no tool offered
+  sent.length = 0;
+  searched.length = 0;
+  model.script = (body) =>
+    body.tools
+      ? { tool_calls: [call('x' + sent.length, 'q' + sent.length), call('y' + sent.length, 'r' + sent.length)] }
+      : { content: 'Nice' };
+  const c = await W.askOne({ base: 'http://m', search: 'http://s', question: 'Q', post, turns: 3, most: 4 });
+  const last = sent.at(-1);
+  const bounded =
+    c.reply === 'Nice' &&
+    c.steps === 4 &&
+    sent.length === 4 &&
+    searched.length === 4 &&
+    !('tools' in last) &&
+    last.messages.at(-1).role === 'user' &&
+    last.messages.at(-1).content === W.CLOSING &&
+    /no searches left/.test(last.messages.filter((m) => m.role === 'tool').at(-1).content);
+  // a conversation that no longer fits the model is an answer it could not give (counted, and said); any other failure stops it
+  sent.length = 0;
+  model.script = () => null;
+  const d = await W.askOne({ base: 'http://m', search: 'http://s', question: 'Q', post });
+  model.script = () => undefined;
+  let threw = '';
+  try {
+    await W.askOne({ base: 'http://m', search: 'http://s', question: 'Q', post });
+  } catch (e) {
+    threw = String(e.message);
+  }
+  const fails = d.reply === '' && d.outOfRoom === true && /fetch failed/.test(threw);
+  // THE WHOLE TEST, kept as it goes: three questions, the run stopped by a failure on the third, then carried on; only the third
+  // is asked the second time, and the score is of all three
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'swarm-wiki-'));
+  const root = path.join(dir, 'kept');
+  fs.writeFileSync(
+    path.join(dir, 'questions.json'),
+    JSON.stringify({
+      questions: [
+        { id: 'q1', question: 'One?', answer: 'Paris', type: 'bridge', level: 'hard' },
+        { id: 'q2', question: 'Two?', answer: 'yes', type: 'comparison', level: 'hard' },
+        { id: 'q3', question: 'Three?', answer: 'A. E. Housman', type: 'bridge', level: 'hard' },
+      ],
+    }),
+  );
+  sent.length = 0;
+  const said = [];
+  model.script = (body) =>
+    /One\?/.test(body.messages[0].content)
+      ? { content: 'Paris.' }
+      : /Two\?/.test(body.messages[0].content)
+        ? { content: 'No' }
+        : undefined;
+  const r1 = await W.wikiRun({ root, base: 'http://m', search: 'http://s', dir, post, onSaid: (t) => said.push(t) });
+  const midFiles = W.wikiFiles(root);
+  const asked1 = sent.length;
+  sent.length = 0;
+  model.script = (body) =>
+    /Three\?/.test(body.messages[0].content)
+      ? { content: 'The poet A. E. Housman' }
+      : { content: 'WRONG: asked again' };
+  const r2 = await W.wikiRun({ root, base: 'http://m', search: 'http://s', dir, post, onSaid: (t) => said.push(t) });
+  const sc = W.wikiScore(root, 3);
+  const T2 = await import('../training/support/bfcl.mjs');
+  const pair = T2.pairOf({ ...sc }, { ...sc, right: ['q1', 'q2'], wrong: ['q3'] });
+  const whole =
+    r1.ok === false &&
+    /fetch failed/.test(r1.why) &&
+    midFiles === null &&
+    asked1 === 5 &&
+    r2.ok === true &&
+    sent.length === 2 &&
+    sc.n === 3 &&
+    sc.of === 3 &&
+    // (right where the reply holds the answer: "Paris." and "The poet A. E. Housman"; exact match counts the first only)
+    JSON.stringify(sc.right) === JSON.stringify(['q1', 'q3']) &&
+    JSON.stringify(sc.wrong) === JSON.stringify(['q2']) &&
+    Math.abs(sc.value - 2 / 3) < 1e-9 &&
+    Math.abs(sc.exactMatch - 1 / 3) < 1e-9 &&
+    sc.f1 > 0.5 &&
+    /said "No", the answer is "yes"/.test(sc.why.q2) &&
+    sc.neverSearched === 3 &&
+    T2.bfclProgress(said.at(-1)).done === 3 &&
+    T2.bfclProgress(said.at(-1)).of === 3 &&
+    pair.of === 3 &&
+    pair.same === 1 &&
+    pair.onlyTarget === 1 &&
+    pair.onlySwarm === 1 &&
+    // (asked a part of it: only those questions, and what is kept of others is left out)
+    (await W.wikiRun({ root, ids: ['q1'], base: 'http://m', search: 'http://s', dir, post })).ok === true &&
+    W.wikiScore(root, 3).n === 1;
+  fs.rmSync(dir, { recursive: true, force: true });
+  // what it is pinned by, and that nothing of it reaches the web's search
+  const src = fs.readFileSync(new URL('../training/support/wiki_search.py', import.meta.url), 'utf8');
+  const sh = fs.readFileSync(new URL('../training/evaluate.sh', import.meta.url), 'utf8');
+  const pinned =
+    /^[0-9a-f]{64}$/.test(W.WIKI.files.corpus.sha256) &&
+    /^[0-9a-f]{64}$/.test(W.WIKI.files.questions.sha256) &&
+    /^[0-9a-f]{40}$/.test(W.WIKI.files.corpus.rev) &&
+    /^[0-9a-f]{40}$/.test(W.WIKI.files.questions.rev) &&
+    W.WIKI.sample.n === 300 &&
+    W.WIKI.searches * W.WIKI.search.results * W.WIKI.search.chars <= 8000 &&
+    /^-wiki[0-9a-f]{10}$/.test(W.wikiPart()) &&
+    /ORDER BY bm25\(docs\), rowid/.test(src) &&
+    /sha256/.test(src) &&
+    !/random|time\(\)|datetime/.test(src) &&
+    /wiki_search\.py ready "\$W"/.test(sh) &&
+    /wiki_search\.py fetch "\$W"/.test(sh) &&
+    /wiki_search\.py index "\$W"/.test(sh) &&
+    !/searx|serpapi|duckduckgo/i.test(
+      fs.readFileSync(new URL('../training/support/wiki.mjs', import.meta.url), 'utf8').replace(/^\/\/.*$/gm, ''),
+    );
+  check(
+    "the search test that needs no web: an answer is read as HotpotQA's own script reads it, and a question is right where the reply holds the answer's words (exact match and F1 said beside it); a question is put with one search tool, each search handed back in order, the searches bounded and the answer then asked for with no tool; a conversation that no longer fits is counted and said, any other failure stops the task; a stopped asking carries on from the question it was on; and the corpus, the questions and the search are pinned, with nothing in it that reaches the web or depends on the clock",
+    reads && atOnce && twice && bounded && fails && whole && pinned,
+    {
+      reads,
+      atOnce,
+      twice,
+      bounded,
+      fails,
+      whole,
+      pinned,
+      r1,
+      sc: { n: sc.n, right: sc.right, f1: sc.f1, em: sc.exactMatch },
+    },
+  );
+}
+
+// ---- THE SMALL MODEL BY ITSELF, READ AS THE MODULE READS ITS OWN, AND A RESULT SPLIT BY WHETHER THE MODULE HAS CODE FOR A TEST'S
+// KIND OF QUESTION (training/evaluate.mjs laidOnly, laidPart, splitOf; training/equivalence.json `solver`)
+{
+  const E = await import('../training/evaluate.mjs');
+  const A = await import('../training/support/asks.mjs');
+  const shots = [
+    { role: 'user', content: 'Q: a' },
+    { role: 'assistant', content: 'Think.\nSo the answer is (A).' },
+    { role: 'user', content: 'Q: b' },
+    { role: 'assistant', content: 'Think more.\nSo the answer is (C).' },
+    { role: 'user', content: 'Q: c' },
+  ];
+  const laid =
+    // the answer in the test's form before a stray closing tag, and not after it: the part before is read
+    E.laidOnly('Step one.\nSo the answer is (B).</think>Step one again.\nAnswer: (B) 6pm.', shots) ===
+      'Step one.\nSo the answer is (B).' &&
+    // in the form after the tag: the part after, as the module reads a slot
+    E.laidOnly('musing</think>Step.\nSo the answer is (D).', shots) === 'Step.\nSo the answer is (D).' &&
+    // in the form both before and after: the part after
+    E.laidOnly('So the answer is (A).</think>So the answer is (D).', shots) === 'So the answer is (D).' &&
+    // no tag: laid out as before, the empty line gone
+    E.laidOnly('Step.\n\nSo the answer is (D).', shots) === E.formOnly('Step.\n\nSo the answer is (D).', shots) &&
+    // a conversation with no form to close by: what follows the tag
+    E.laidOnly('a</think>b', [{ role: 'user', content: 'x' }]) === 'b' &&
+    /^-l[0-9a-f]{8}$/.test(E.laidPart()) &&
+    // (it is no part of how the larger model or the swarm is asked: their kept answers keep their name)
+    !A.regionsOf(fs.readFileSync(new URL('../training/evaluate.mjs', import.meta.url), 'utf8')).some((r) =>
+      /laidOnly|askLaidAt/.test(r),
+    );
+  const fig = (value, n) => ({ value, stderr: 0, n });
+  const rs = [
+    {
+      task: 'lies',
+      solver: ['lies'],
+      swarm: fig(0.9, 100),
+      target: fig(1, 100),
+      alone: { a: fig(0.5, 100) },
+      aloneForm: { a: fig(0.8, 100) },
+    },
+    {
+      task: 'sums',
+      swarm: fig(0.6, 300),
+      target: fig(0.7, 300),
+      alone: { a: fig(0.5, 300) },
+      aloneForm: { a: fig(0.55, 300) },
+    },
+    { task: 'tools', swarm: fig(0.8, 100), target: fig(0.9, 100), alone: { a: fig(0.85, 100) } },
+    { task: 'not asked', failed: 'x' },
+  ];
+  const sp = E.splitOf(rs);
+  const EQ = JSON.parse(fs.readFileSync(new URL('../training/equivalence.json', import.meta.url), 'utf8'));
+  const withCode = EQ.targets.flatMap((t) => t.benchmarks || []).filter((b) => Array.isArray(b.solver));
+  const I = await import('../src/instruments.mjs');
+  const src = fs.readFileSync(new URL('../src/instruments.mjs', import.meta.url), 'utf8');
+  const split =
+    JSON.stringify(sp.codeFor.tasks) === JSON.stringify(['lies']) &&
+    JSON.stringify(sp.noCodeFor.tasks) === JSON.stringify(['sums', 'tools']) &&
+    sp.all.n === 500 &&
+    sp.codeFor.swarm.value === 0.9 &&
+    sp.noCodeFor.swarm.value === 0.65 &&
+    sp.noCodeFor.target.value === 0.75 &&
+    sp.noCodeFor.alone.value === 0.5875 &&
+    // (a test of tools has no layout: its plain score stands for the laid-out one)
+    sp.noCodeFor.aloneLaid.value === 0.625 &&
+    sp.all.aloneLaid.value === 0.66 &&
+    !('alone' in E.splitOf([{ task: 't', swarm: fig(1, 1), target: fig(1, 1) }]).all) &&
+    E.splitOf([]).all.n === 0 &&
+    // (the tests said to have such code: ten of the BBH subsets, each naming instruments the module does have)
+    withCode.length === 10 &&
+    withCode.every((b) => /^bbh_/.test(b.task) && b.solver.every((id) => new RegExp("id: '" + id + "'").test(src))) &&
+    typeof I.instrumentFor === 'function';
+  check(
+    "the small model by itself with its reply laid out has its thinking taken out as the module takes it out of a slot's, and where its answer stands in the test's form before a stray closing tag and not after it that part is read, by the form alone; its answers are kept under a name made from that code, apart from how the larger model and the swarm are asked; and a result is split into the tests the module has code for the kind of question of and those it has none for, each with the larger model and the small model by itself beside the swarm",
+    laid && split,
+    { laid, split, sp: { code: sp.codeFor, none: sp.noCodeFor } },
   );
 }
 

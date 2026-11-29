@@ -447,7 +447,7 @@ with tempfile.TemporaryDirectory() as tmp:
     ev_proof = dict(ev_mine, proof=True, limit=0, harness="lm-evaluation-harness 0.4.13 and bfcl-eval 2026.3.23", results=ev_mine["results"] + [
         {"item": "tools", "task": "bfcl_simple_python", "name": "BFCL one function", "metric": "accuracy", "filter": "none", "compare": "verdict", "harness": "bfcl",
          "target": {"value": 0.7, "n": 100}, "swarm": {"value": 0.65, "n": 100}, "agree": {"of": 100, "same": 80, "bothRight": 55, "bothWrong": 25, "differ": 20, "onlyTarget": 12, "onlySwarm": 8, "examples": []}},
-        {"item": "search", "task": "bfcl_web_search_base", "name": "BFCL web search", "metric": "accuracy", "filter": "none", "compare": "verdict", "harness": "bfcl",
+        {"item": "search", "task": "hotpotqa_fullwiki_search", "name": "HotpotQA with a search tool", "metric": "answer_in_reply", "filter": "none", "compare": "verdict", "harness": "wiki",
          "failed": "not asked: it searches the web through a service that needs a key (SERPAPI_API_KEY), which a person supplies"}])
     (root / ".work" / "eval" / "results.json").write_text(json.dumps(ev_proof))
     ev_pr = get(base + "/fragment/eval")[1]
@@ -460,19 +460,19 @@ with tempfile.TemporaryDirectory() as tmp:
           and '<details class="psec evitem" data-keep="eval-instructions">' in ev_pr and '<details class="psec evitem" data-keep="eval-tools">' in ev_pr and 'class="psec evitem" data-keep="eval-crew"' not in ev_pr
           and '<span class="pmeta" data-evm="tools">5 tasks · the same on 80 of 100 questions · 4 not evaluated</span>' in ev_pr
           # (and the whole breakdown is one section that folds, folded to begin with, with a line for all of it)
-          and '<details class="psec evall" data-keep="eval-all"><summary><h4>Every task, by body of work <span class="muted small">7 bodies of work · 23 tasks</span></h4>' in ev_pr
-          and '<span class="pmeta" data-evm="*">23 tasks · the same on 95 of 120 questions · 21 not evaluated</span>' in ev_pr
+          and '<details class="psec evall" data-keep="eval-all"><summary><h4>Every task, by body of work <span class="muted small">7 bodies of work · 22 tasks</span></h4>' in ev_pr
+          and '<span class="pmeta" data-evm="*">22 tasks · the same on 95 of 120 questions · 20 not evaluated</span>' in ev_pr
           and '<span class="pmeta" data-evm="search">not asked: it searches the web through a service that needs a key' in ev_pr
           and ev_pr.count('<details class="psec evitem"') == 7 and ev_pr.count("</div></details>") == 8 and "<section" not in ev_pr, ev_pr[:300])
     # (and while a run is under way, or stopped: a task that was not asked says so once, with no bar and no "failed")
     (root / ".work" / "eval" / "live.json").write_text(json.dumps({"phase": "stopped", "step": "Stopped from the page", "runId": "r", "proof": True, "tasks": [
         {"item": "crew", "task": "ifeval", "name": "IFEval", "target": {"state": "done", "done": 20, "of": 20}, "swarm": {"state": "stopped", "done": 3, "of": 20}},
-        {"item": "search", "task": "bfcl_web_search_base", "name": "BFCL web search",
+        {"item": "search", "task": "hotpotqa_fullwiki_search", "name": "HotpotQA with a search tool",
          "target": {"state": "failed", "why": "not asked: it searches the web through a service that needs a key (SERPAPI_API_KEY), which a person supplies"},
          "swarm": {"state": "failed", "why": "not asked: it searches the web through a service that needs a key (SERPAPI_API_KEY), which a person supplies"}}]}))
     ev_live = get(base + "/fragment/eval")[1]
     (root / ".work" / "eval" / "live.json").unlink()
-    row_ws = ev_live.split('data-evt="bfcl_web_search_base"')[1].split("</div></div>")[0] if 'data-evt="bfcl_web_search_base"' in ev_live else ""
+    row_ws = ev_live.split('data-evt="hotpotqa_fullwiki_search"')[1].split("</div></div>")[0] if 'data-evt="hotpotqa_fullwiki_search"' in ev_live else ""
     check("a task that is not asked says so once while the run is shown, with no bar and not as a failure, and why beside it",
           '<span class="muted small">not asked</span>' in row_ws and "failed: not asked" not in ev_live and 'class="evbar"' not in row_ws and "not asked: it searches the web through a service that needs a key" in ev_live
           and "stopped at 3" in ev_live, row_ws[:300])
@@ -519,10 +519,10 @@ with tempfile.TemporaryDirectory() as tmp:
     check("Memory saved first, its share at the top left as the cards after it have theirs; then, above Train, Evaluate the swarm and Pretrain: Evaluate says what it does (standard benchmarks of lm-evaluation-harness, asked of the larger model and the swarm, kept apart from training), has a box for each harness beside the boxes for the bodies of work (a task is asked where both are ticked; a harness the page has no name for has its box all the same) and the same boxes over its table of scores, which is summed again over the harnesses ticked, has a size to choose (a proof run among them) and a button, names each harness a body of work is measured by, has a row for every task of every body of work that has a standard test, and a box for each of those bodies, ticked to begin with, that says which of them this run asks (kept on the device and sent with the press: a choice for one run, never of what the swarm is trained on); an unknown size, no body of work, one that is not listed, or a request from elsewhere is refused; once evaluated its headline is one figure, benchmark against benchmark, the swarm's score as a share of the larger model's on the same questions with the two scores under it, and it is a button that opens a table of every body of work and task with the two scores side by side (the share that had the SAME answer, called equivalent, marked the swarm down for being right where the larger model was wrong), each task leads with the two scores, and how many had the same answer is said under them, split by whether both were right, with when; Pretrain lists each small model and, where MLX is not installed, says Pretrain installs it and can be pressed on Apple silicon, or that it is not available on any other machine; the adapters switch is written beside the models and refuses anything but on or off; and while an evaluation runs, its headline shows moving bars where the share and the count will be and the questions chosen, the last result returning as it was when the run ends unfinished (Pretrain the same, the adapter that stood still standing beside an attempt that was not kept), it can be stopped from its section, and training and pretraining wait for it and say so",
           html.index('<h2>Memory saved</h2>') < html.index('<h2>Evaluate the swarm</h2>') < html.index('<h2 id="arrangement">Swarm Viewer</h2>') and '<h2>Pretrain</h2>' not in html
           and '<div id="memwrap"><h2>Memory saved</h2><div class="panel memcard" id="memcard"><div class="proghead"><span class="memnum"><b class="pct">' in html and 'class="memh"' not in html.split('<h2>Memory saved</h2>')[1].split('<h2>')[0]
-          and "lm-evaluation-harness 0.4.13" in ev0 and 'id="ev-go"' in ev0 and ev0.count("<option") == 4 and "a proof run" in ev0 and "Function-Calling" in ev0 and 'data-evt="ifeval"' in ev0 and 'data-evt="gsm8k"' in ev0 and ev0.count('data-evt="') == 23 and "not evaluated yet" in ev0 and api0.get("running") is False
-          and 'class="evask"' in ev0 and ev0.count('data-ev-item="') == 7 and ev0.count('" checked>') == 9 and bad_harness == [400, 400, 400, 400]
-          and '<span class="cfgl">With</span>' in ev0 and 'data-ev-harness="lm" checked>lm-evaluation-harness<small>' in ev0 and 'data-ev-harness="bfcl" checked>BFCL (function calling)<small>7 tasks</small>' in ev0
-          and 'data-ev-item="math" data-h="lm"' in ev0 and 'data-ev-item="search" data-h="bfcl"' in ev0
+          and "lm-evaluation-harness 0.4.13" in ev0 and 'id="ev-go"' in ev0 and ev0.count("<option") == 4 and "a proof run" in ev0 and "Function-Calling" in ev0 and 'data-evt="ifeval"' in ev0 and 'data-evt="gsm8k"' in ev0 and ev0.count('data-evt="') == 22 and "not evaluated yet" in ev0 and api0.get("running") is False
+          and 'class="evask"' in ev0 and ev0.count('data-ev-item="') == 7 and ev0.count('" checked>') == 10 and bad_harness == [400, 400, 400, 400]
+          and '<span class="cfgl">With</span>' in ev0 and 'data-ev-harness="lm" checked>lm-evaluation-harness<small>' in ev0 and 'data-ev-harness="bfcl" checked>BFCL (function calling)<small>5 tasks</small>' in ev0 and 'data-ev-harness="wiki" checked>HotpotQA with search (fixed Wikipedia)<small>1 task</small>' in ev0
+          and 'data-ev-item="math" data-h="lm"' in ev0 and 'data-ev-item="search" data-h="wiki"' in ev0
           and 'data-evd-harness="lm" checked>' in ev_table and 'data-evd-harness="bfcl" checked>' in ev_table
           and 'data-evd-harness="lm">' in ev_table_b and 'data-evd-harness="bfcl" checked>' in ev_table_b and "GSM8K" not in ev_table_b and "Nothing of BFCL (function calling) has been evaluated yet" in ev_table_b
           and ev_table_l.count('<tr class="evt-task') == 16 and "Every question of lm-evaluation-harness</th>" in ev_table_l and "BFCL web search" not in ev_table_l.split("</thead>")[1] and 'data-evd-harness="bfcl">' in ev_table_l and ev_table_x.count('<tr class="evt-task') == ev_table.count('<tr class="evt-task')
@@ -582,7 +582,7 @@ with tempfile.TemporaryDirectory() as tmp:
           and "of 300 questions" in held_ev and 'class="evask"' not in held_ev and 'id="ev-open"' not in held_ev and "&#39;s score<small><i class=\"busyn\"" in held_ev
           and 'id="ev-open" data-evd-view="table"' in ev_after and 'data-evd-view="paper"' in ev_after and 'data-evd-view="chart"' in ev_after and '<button type="button" class="evopen"' not in ev_after and '<b class="pct">75%</b><span>of the larger model&#39;s score<small>45% against 60% · 20 questions' in ev_after and "equivalent<" not in ev_after
           and '<tr class="evt-item"><th scope="row">' in ev_table and '<td class="num">45%</td><td class="num">60%</td><td class="num"><b class="down">75%</b></td><td class="num evn">20</td>' in ev_table
-          and ev_table.count('<tr class="evt-task">') == 23 and "not evaluated" in ev_table and '<tr class="evt-all"><th scope="row">Every question</th><td class="num">45%</td>' in ev_table
+          and ev_table.count('<tr class="evt-task">') == 22 and "not evaluated" in ev_table and '<tr class="evt-all"><th scope="row">Every question</th><td class="num">45%</td>' in ev_table
           and swarm_ui._ev_share(5, 0) == "–" and "dlgLoad('#evd','#evd-body'" in swarm_ui.JS and '<dialog id="evd">' in html and "pct busy" not in ev_after,
           {"order": html.index('<h2>Evaluate the swarm</h2>') < html.index('<h2 id="arrangement">Swarm Viewer</h2>'),
            "ev0": ["lm-evaluation-harness 0.4.13" in ev0, 'id="ev-go"' in ev0, ev0.count("<option"), 'data-evt="ifeval"' in ev0, "not evaluated yet" in ev0, api0.get("running")],
@@ -1116,7 +1116,7 @@ with tempfile.TemporaryDirectory() as tmp:
     _hist = fake / ".work" / "eval" / "history.jsonl"
     _full_hist = _hist.read_text()
     _row = json.loads(_full_hist)
-    _hist.write_text(json.dumps(dict(_row, results=[r for r in _row["results"] if not str(r["task"]).startswith("bfcl_")])) + "\n")
+    _hist.write_text(json.dumps(dict(_row, results=[r for r in _row["results"] if not str(r["task"]).startswith(("bfcl_", "hotpotqa_"))])) + "\n")
     _part_need, _part_gap, _part_ctl = swarm_ui.needs_eval(_fd), swarm_ui.eval_gaps(_fd), swarm_ui.run_controls()
     # ONE MODEL OR SEVERAL: one pill for the model in every role where both places hold the same model; a pill for each place,
     # marked experimental with what was measured, where they differ or Several models was chosen
@@ -1184,7 +1184,7 @@ with tempfile.TemporaryDirectory() as tmp:
           and '.trainopts' in swarm_ui.CSS, [_ctl_head[:200], _ctl_below[:200], _topts[:200], _wb_run[-400:]])
     _hist.write_text(_full_hist)
     check("evaluated with one harness only, Train can be pressed, and says beside it which bodies of work have no figure from before, the harness that measures them and where to tick it; evaluated on all, it says nothing",
-          _part_need == "" and _part_gap == "Tools and Search have no figure from before: to see them move, evaluate with BFCL (function calling) ticked (under With on the Evaluate card) before training."
+          _part_need == "" and _part_gap == "Tools and Search have no figure from before: to see them move, evaluate with BFCL (function calling) and HotpotQA with search (fixed Wikipedia) ticked (under With on the Evaluate card) before training."
           and 'id="run-go" type="button" title=' in _part_ctl and "Tools and Search have no figure from before" in _part_ctl and swarm_ui.eval_gaps(_fd) == "" and swarm_ui.needs_eval(_fd) == "", [_part_need, _part_gap, _part_ctl[:200]])
     page0 = get(base + "/page")[1]
     check("where training can be started the Train card has a Train button that can be pressed, no count of passes to choose, and says it goes on until it is stopped",

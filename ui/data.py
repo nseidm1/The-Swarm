@@ -1001,7 +1001,7 @@ def web_search_of(d, tools, one, proof):
         ],
         "limits": {"charactersOfOneResult": each if swarm else None, "charactersOfAllResults": all_ if swarm else None, "followsWhatAResultSays": False, "searchesByItself": False},
         "measured": ({"capability": "search", "verdict": cap.get("verdict"), "questions": cap.get("n"), "gap": cap.get("gap"), "proof": bool(cap.get("proof")), **({"searchBehindTheTest": behind} if behind else {})}
-                     if cap else "not measured on this SwOA yet: the web search test puts the same search tool, with the same search service behind it, to the module and to its target on the same day (proof)"),
+                     if cap else "not measured on this SwOA yet: the search test puts the same search tool, over the same fixed copy of Wikipedia, to the module and to its target (proof)"),
     }
 
 

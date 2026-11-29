@@ -5173,7 +5173,9 @@ EVAL_SIZES = ((20, "20 a task (quick)"), (100, "100 a task"), (0, "every questio
 PROOF_SIZE = -1
 # THE HARNESSES A PERSON CHOOSES BETWEEN, by the key a benchmark names its harness with (training/equivalence.json `harness`;
 # none named: lm). A harness the page has no name for is shown by its key, so one added to the catalog has its box at once.
-HARNESS_NAMES = {"lm": "lm-evaluation-harness", "bfcl": "BFCL (function calling)"}
+HARNESS_NAMES = {"lm": "lm-evaluation-harness", "bfcl": "BFCL (function calling)", "wiki": "HotpotQA with search (fixed Wikipedia)"}
+# (the harnesses whose tasks are asked with tools in the request: a reply to one has no layout to mend)
+TOOL_HARNESSES = ("bfcl", "wiki")
 harness_key = lambda b: str((b or {}).get("harness") or "lm")  # noqa: E731
 harness_name = lambda k: HARNESS_NAMES.get(k, k)  # noqa: E731
 
@@ -5188,9 +5190,10 @@ def harnesses_of(listed):
     return out
 
 
-HARNESS_WORDS = {"lm": "EleutherAI&#39;s lm-evaluation-harness 0.4.13", "bfcl": "for the use of tools, the Berkeley Function-Calling Leaderboard (bfcl-eval 2026.3.23)"}
+HARNESS_WORDS = {"lm": "EleutherAI&#39;s lm-evaluation-harness 0.4.13", "bfcl": "for the use of tools, the Berkeley Function-Calling Leaderboard (bfcl-eval 2026.3.23)",
+                 "wiki": "for searching, HotpotQA&#39;s full-wiki questions over a fixed copy of Wikipedia, with nothing asked of the web"}
 COMPARE_WORDS = {"answer": "the same answer", "verdict": "the same verdict on the task's tests", "instructions": "the same instructions kept and broken"}
-METRIC_WORDS = {"exact_match": "exact match", "pass@1": "pass@1", "pass_at_1": "pass@1", "prompt_level_strict_acc": "strict prompt accuracy", "accuracy": "the test's own checker"}
+METRIC_WORDS = {"exact_match": "exact match", "pass@1": "pass@1", "pass_at_1": "pass@1", "prompt_level_strict_acc": "strict prompt accuracy", "accuracy": "the test's own checker", "answer_in_reply": "the reply holds the answer"}
 
 
 def _whole(row):
@@ -5615,7 +5618,7 @@ def _ev_mean(rs):
 
 
 LAID = "~laid"
-LAID_NOTE = (" &quot;(laid out)&quot; is the same model with the module&#39;s layout code on its one reply and nothing else (no empty line where the "
+LAID_NOTE = (" &quot;(laid out)&quot; is the same model with the module&#39;s layout code on its one reply and nothing else (its thinking taken out, no empty line where the "
              "task&#39;s examples have none, the question not said again): what is left between it and the swarm is what the arrangement adds. "
              "A test of calling tools has no layout, so its plain figure stands there.")
 
@@ -5631,7 +5634,7 @@ def _laid_out(rs):
         if not al:
             continue
         for k in [k for k in al if not k.endswith(LAID)]:
-            src = (r.get("aloneForm") or {}).get(k) or (al[k] if harness_key(r) == "bfcl" else None)
+            src = (r.get("aloneForm") or {}).get(k) or (al[k] if harness_key(r) in TOOL_HARNESSES else None)
             if src and k + LAID not in al:
                 al[k + LAID] = dict(src, name="%s (laid out)" % (src.get("name") or al[k].get("name") or k))
 
@@ -6273,7 +6276,7 @@ def eval_block(d):
            'and the two scores set side by side: the same questions, marked by the same checker. Kept apart from training: training never asks a benchmark&#39;s question.</span>'
            '<span class="evctl">%s</span></div>'
            # (the harnesses of what is listed: the tool tests are named only where a body of work is measured by them)
-           % (head, "; ".join(HARNESS_WORDS[k] for k in ("lm", "bfcl") if any((b.get("harness") or "lm") == k for t in listed for b in t.get("benchmarks") or [])) or HARNESS_WORDS["lm"], e(tname), ctl)]
+           % (head, "; ".join(HARNESS_WORDS[k] for k in ("lm", "bfcl", "wiki") if any((b.get("harness") or "lm") == k for t in listed for b in t.get("benchmarks") or [])) or HARNESS_WORDS["lm"], e(tname), ctl)]
     out.append(eval_compare(d))
     if held and not running:
         out.append('<div class="state warn"><i></i><span>%s is running: an evaluation waits for it, since each needs the models to itself.</span></div>' % e(held[0].upper() + held[1:]))
@@ -6622,7 +6625,7 @@ def whole_step_share(d, step_id):
             # test of calling tools, so that asker has no part in such a task)
             n_models = len({(m or {}).get("id") for m in (d.get("members") or {}).values() if m}) or 1
             later = 0 if ("alone" in live or any(k.startswith("alone-") for k in ws)) else n_models
-            tool = lambda t: str(t.get("harness") or "").lower().startswith("bfcl")  # noqa: E731
+            tool = lambda t: str(t.get("harness") or "").lower().startswith(("bfcl", "hotpotqa"))  # noqa: E731
             n_of = lambda t: max([int((t.get(k) or {}).get("of") or 0) for k in ws] or [0])  # noqa: E731
             # (a model's part in a task: the larger model and the swarm in every one; a small model by itself where the run
             # gave the task a row of it, and not with its reply laid out in a test of calling tools)
