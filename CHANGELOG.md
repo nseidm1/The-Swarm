@@ -6,6 +6,16 @@ What changed, for a person deciding whether to update. Newest first. Versions fo
 
 The first version.
 
+- **The dashboard can be put on a site, and started from it with one command** (2026-11-30). The dashboard is a page
+  served by a program on your own machine; a site that only serves files had no way to show it. `python3 ui/snapshot.py
+  <folder>` now writes the dashboard as it stands for such a site, with The Swarm's own files, a list of them with their
+  SHA-256, and a launcher beside it. On the site the page looks and works as the dashboard does; what runs or changes
+  something opens **Start The Swarm on this machine**, with one command to paste. That command fetches The Swarm from
+  the site, checks every file against the site's list, and starts it on `127.0.0.1`; the page finds it and carries on
+  as the live dashboard, with no new page. The program lets in the page of the site it was started from and no other
+  (`--site`), and nothing outside the machine where it was started without one, as before. The launcher is for a Mac
+  with Apple silicon; elsewhere it says so and changes nothing. A part of the page that names places under your own
+  folder (what is installed on your machine) is left off the site.
 - **A merge request that publishes a SwOA no longer fails the formatting check** (2026-11-29). Publish writes
   `specs/<name>.swoa.json` whole, in its own layout, and the check that every file is formatted failed on it. A
   published SwOA is now passed by the formatter, like the other files the trainers write whole; its hashes are of its

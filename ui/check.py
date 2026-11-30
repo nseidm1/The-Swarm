@@ -3186,5 +3186,132 @@ check("the larger model is measured as the swarm is: what its own serving proces
       and _tm_card.count('class="mbar stack"') == 2 and _tm_plain.count('class="mbar stack"') == 1 and "measured too" not in _tm_plain and "Its model files" not in _tm_plain,
       [_tm, _tm_loading, _tm_gone, _tm_fp.get("targetParts"), _tm_card[:600]])
 
+
+# ---- THE DASHBOARD ON A SITE THAT ONLY SERVES FILES (ui/snapshot.py), THE PROGRAM LETTING THAT SITE'S PAGE IN (--site), AND THE
+# ONE COMMAND THAT STARTS IT (bin/theswarm.mjs)
+import http.server as _hs
+import shutil as _sh
+import subprocess as _sp
+import tempfile as _tf
+import threading as _th
+import urllib.error as _ue
+import urllib.request as _ur
+
+import snapshot as _snap
+
+_so = swarm_ui.site_origins
+check("the site a program was started from is one origin: its own; one on this machine answers to both its names; a shared gateway's address, or no address, is none",
+      _so("https://name.eth.limo/TheSwarm/") == {"https://name.eth.limo"}
+      and _so("http://127.0.0.1:5300/") == {"http://127.0.0.1:5300", "http://localhost:5300"}
+      and _so("https://gateway.example/ipfs/bafy/TheSwarm/") == set() and _so("") == set() and _so("ftp://x/") == set() and _so("not an address") == set(),
+      [_so("https://name.eth.limo/TheSwarm/"), _so("http://127.0.0.1:5300/")])
+
+_site_was = set(swarm_ui.SITES)
+swarm_ui.SITES.clear()
+swarm_ui.SITES.add("https://name.eth.limo")
+_srv = _hs.ThreadingHTTPServer(("127.0.0.1", 0), swarm_ui.Handler)
+_th.Thread(target=_srv.serve_forever, daemon=True).start()
+_at = "http://127.0.0.1:%d" % _srv.server_address[1]
+
+
+def _ask(path, method="GET", origin=None, body=None, swarm=True):
+    h = {}
+    if origin:
+        h["Origin"] = origin
+    if method == "POST":
+        h["content-type"] = "application/json"
+        if swarm:
+            h["x-swarm"] = "1"
+    req = _ur.Request(_at + path, data=body, method=method, headers=h)
+    try:
+        with _ur.urlopen(req, timeout=30) as r:
+            return r.status, dict((k.lower(), v) for k, v in r.headers.items()), r.read().decode("utf-8", "replace")
+    except _ue.HTTPError as e:
+        return e.code, dict((k.lower(), v) for k, v in e.headers.items()), e.read().decode("utf-8", "replace")
+
+
+try:
+    _h_site = _ask("/api/hello", origin="https://name.eth.limo")
+    _h_other = _ask("/api/hello", origin="https://evil.example")
+    _h_none = _ask("/api/hello")
+    _o_site = _ask("/config", "OPTIONS", origin="https://name.eth.limo")
+    _o_other = _ask("/config", "OPTIONS", origin="https://evil.example")
+    _p_other = _ask("/steer", "POST", origin="https://evil.example", body=b"{}")
+    _p_site = _ask("/steer", "POST", origin="https://name.eth.limo", body=b"{}")
+    _p_plain = _ask("/steer", "POST", origin="https://name.eth.limo", body=b"{}", swarm=False)
+finally:
+    _srv.shutdown()
+    _srv.server_close()
+    swarm_ui.SITES.clear()
+    swarm_ui.SITES.update(_site_was)
+check("the program lets in the page of the site it was started from, and no other: it says which program it is to anyone on this machine, lets that site read the "
+      "answer, answers a browser's asking-first with yes for that site and no for any other, and takes a press from that site's page but not from another's nor "
+      "one without the page's own mark",
+      _h_site[0] == 200 and json.loads(_h_site[2])["app"] == "theswarm" and _h_site[1].get("access-control-allow-origin") == "https://name.eth.limo"
+      and _h_site[1].get("access-control-allow-private-network") == "true"
+      and _h_other[0] == 200 and "access-control-allow-origin" not in _h_other[1] and "access-control-allow-origin" not in _h_none[1]
+      and _o_site[0] == 204 and "x-swarm" in _o_site[1].get("access-control-allow-headers", "") and _o_other[0] == 403
+      and _p_other[0] == 403 and _p_plain[0] == 403 and _p_site[0] != 403,
+      [_h_site[:2], _h_other[:2], _o_site[:2], _o_other[0], _p_other[0], _p_site[0], _p_plain[0]])
+
+_pg = "<!doctype html><html><head><style>@font-face{src:url('/fonts/figtree-latin.woff2')}</style></head><body><main id=\"top\">x</main><script>let a=1;</script></body></html>"
+_made = _snap.page_of(_pg, {"/api/live": ["application/json", "{\"a\":\"</script>\"}"]})
+_home = str(Path.home())
+check("the page written for a site is the dashboard itself, not a notice about it: nothing on it calls it a copy; the box that starts The Swarm is there, with one "
+      "command, a state line and what it needs (a Mac with Apple silicon; not Windows or Linux); the lines that stand where the program would come before the "
+      "page's own script; its faces are found beside it; what it carries cannot end the script early; and a path under a person's own folder is found",
+      not re.search(r"\bcopy of\b|\ba copy\b", _made, re.I) and 'id="start-swarm"' in _made and "Start The Swarm on this machine" in _made
+      and "Paste this one command into Terminal" in _made and "Not running right now" in _made and "For a Mac with Apple silicon" in _made
+      and "does not run on Windows or on Linux" in _made
+      and _made.index("window.fetch=") < _made.index("let a=1;") and "url('fonts/figtree-latin.woff2')" in _made and "url('/fonts/" not in _made
+      and "<\\/script>" in _made and _made.count("</script>") == 2
+      and _snap.private_in("see " + _home + "/x") != "" and _snap.private_in("nothing of anyone's") == ""
+      and _snap.PORTS == [8787, 8788, 8789],
+      [_made[:200]])
+
+_node = _sh.which("node")
+if _node:
+    _t = Path(_tf.mkdtemp(prefix="swarm-site-"))
+    try:
+        _site = _t / "site"
+        (_site / "app" / "ui").mkdir(parents=True)
+        _files = {"ui/swarm_ui.py": b"print('the dashboard')\n", "package.json": b"{}\n"}
+        _listed = []
+        for _n, _raw in _files.items():
+            _from = "app/" + (_n + ".txt" if _n == "package.json" else _n)
+            (_site / _from).write_bytes(_raw)
+            _listed.append({"path": _n, "from": _from, "bytes": len(_raw), "sha256": __import__("hashlib").sha256(_raw).hexdigest()})
+        (_site / "manifest.json").write_text(json.dumps({"app": "theswarm", "version": "v1", "files": _listed}))
+        _fs = _hs.ThreadingHTTPServer(("127.0.0.1", 0), lambda *a, **k: _hs.SimpleHTTPRequestHandler(*a, directory=str(_site), **k))
+        _th.Thread(target=_fs.serve_forever, daemon=True).start()
+        _url = "http://127.0.0.1:%d/" % _fs.server_address[1]
+        # (a stand-in for Python: it says what it was started with, and ends)
+        _py = _t / "python-stand-in"
+        _py.write_text("#!/bin/sh\necho \"STARTED $*\"\n")
+        _py.chmod(0o755)
+        _env = dict(os.environ, SWARM_HOME=str(_t / "home"), SWARM_PYTHON=str(_py))
+        _launcher = str(Path(swarm_ui.__file__).resolve().parent.parent / "bin" / "theswarm.mjs")
+        _first = _sp.run([_node, _launcher, _url], capture_output=True, text=True, env=_env, timeout=120)
+        _app = _t / "home" / "app"
+        _got = {n: (_app / n).read_bytes() if (_app / n).exists() else None for n in _files}
+        # the site now serves a file that is not the one its list names: nothing is written, nothing is started
+        (_site / "app" / "ui" / "swarm_ui.py").write_bytes(b"print('something else')\n")
+        (_app / "ui" / "swarm_ui.py").unlink()
+        _second = _sp.run([_node, _launcher, _url], capture_output=True, text=True, env=_env, timeout=120)
+        _third = _sp.run([_node, _launcher, "ftp://nowhere/"], capture_output=True, text=True, env=_env, timeout=120)
+        _fs.shutdown()
+        _fs.server_close()
+        check("the one command's launcher fetches The Swarm by the site's own list, each file checked, under its true name, and starts the dashboard told which "
+              "site it came from; a file that is not the one the list names stops it with nothing written and nothing started; and only https, or this machine, "
+              "is fetched from",
+              _first.returncode == 0 and _got == _files and "each checked (version v1)" in _first.stdout
+              and re.search(r"STARTED \S+/ui/swarm_ui\.py --port (8787|8788|8789) --root \S+ --site " + re.escape(_url), _first.stdout) is not None
+              and _second.returncode != 0 and "does not match the site's own list" in _second.stderr and "STARTED" not in _second.stdout
+              and not (_app / "ui" / "swarm_ui.py").exists()
+              and _third.returncode != 0 and "only fetched over https" in _third.stderr,
+              [_first.returncode, _first.stdout[-300:], _first.stderr[-200:], _second.returncode, _second.stderr[-200:], _third.stderr[-120:]])
+    finally:
+        _sh.rmtree(_t, ignore_errors=True)
+
 print("\n" + ("%d FAILED, " % len(failed) if failed else "all ") + "%d passed." % passed)
 sys.exit(1 if failed else 0)

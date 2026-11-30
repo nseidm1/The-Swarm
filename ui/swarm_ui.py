@@ -41,6 +41,12 @@ import cleanup  # noqa: E402
 import data  # noqa: E402
 
 ARGS = None
+# THE SITE THIS PROGRAM WAS STARTED FROM (--site, set by the launcher a site's page gives: bin/theswarm.mjs). A copy of this
+# page can be put on a site that only serves files (ui/snapshot.py); there, what runs or changes something needs this
+# program on the person's own machine. Started with the site's command, it accepts that site's page and no other, so the
+# page the command was copied from carries on as the dashboard. With no --site, nothing outside this machine is accepted,
+# as before.
+SITES = set()
 # THE CARDS' OWN START BUTTONS ARE NOT DRAWN: the Run card starts and stops the whole of it, each step on the same questions
 # (training/run.sh). A step started by itself from its card measured another state of the swarm than the steps before it, which
 # is how stored results stopped being comparable. `--card-starts` draws them again, for a person who wants one step alone.
@@ -7116,6 +7122,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("content-type", kind)
             self.send_header("content-length", str(len(raw)))
             self.send_header("cache-control", "no-store")
+            for k, v in self._site_headers():
+                self.send_header(k, v)
             self.end_headers()
             self.wfile.write(raw)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
@@ -7123,6 +7131,27 @@ class Handler(BaseHTTPRequestHandler):
             # closed, reloaded or put to sleep leaves one of those requests with nobody to answer. That is not a fault of anything, and
             # is not printed as one.
             self.close_connection = True
+
+    def _site_headers(self):
+        """What lets the page of the site this program was started from read an answer: for that site alone."""
+        origin = self.headers.get("origin", "")
+        if not origin or origin not in SITES:
+            return []
+        return [("access-control-allow-origin", origin), ("vary", "Origin"), ("access-control-allow-private-network", "true")]
+
+    def do_OPTIONS(self):  # noqa: N802
+        # (a browser asks first, before a page of another address may send this program anything: yes to the site this
+        # program was started from, no to every other)
+        allowed = self._site_headers()
+        self.send_response(204 if allowed else 403)
+        for k, v in allowed:
+            self.send_header(k, v)
+        if allowed:
+            self.send_header("access-control-allow-methods", "GET, POST, OPTIONS")
+            self.send_header("access-control-allow-headers", "x-swarm, content-type")
+            self.send_header("access-control-max-age", "600")
+        self.send_header("content-length", "0")
+        self.end_headers()
 
     def do_GET(self):  # noqa: N802
         # (what is running is asked once for the whole of this request: _per_request)
@@ -7146,6 +7175,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(shell())
         if u.path == "/app.js":
             return self._send(JS, 200, "text/javascript; charset=utf-8")
+        # (what a page asks to find this program: which program it is, and nothing of this machine)
+        if u.path == "/api/hello":
+            return self._send(json.dumps({"app": "theswarm", "build": BUILD}), kind="application/json")
         # (the page's faces, carried with it: ui/fonts, by name and nothing else)
         if u.path.startswith("/fonts/"):
             name = u.path[len("/fonts/"):]
@@ -7284,7 +7316,7 @@ class Handler(BaseHTTPRequestHandler):
         # only this page may start or stop a pass: another website can send a plain form to this address, but it cannot
         # send this header, and a request that names another origin is refused
         origin = self.headers.get("origin", "")
-        if self.headers.get("x-swarm") != "1" or (origin and urlparse(origin).netloc != self.headers.get("host", "")):
+        if self.headers.get("x-swarm") != "1" or (origin and origin not in SITES and urlparse(origin).netloc != self.headers.get("host", "")):
             return self._send("Not from this page.", 403, "text/plain; charset=utf-8")
         if path == "/engine/update":
             try:
@@ -7564,13 +7596,36 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+def site_origins(site):
+    """The origins a site's address stands for: its own (scheme, host and port), and for one on this machine both of its
+    names. Nothing where the address does not read as one, or is a shared gateway's."""
+    try:
+        u = urlparse(site or "")
+    except ValueError:
+        return set()
+    if u.scheme not in ("http", "https") or not u.netloc:
+        return set()
+    # (on a shared gateway, gateway.example/ipfs/<id>/..., every other site there has the same origin: none is accepted,
+    # and the dashboard is opened from this program itself)
+    if re.match(r"^/(ipfs|ipns)/", u.path or ""):
+        return set()
+    out = {"%s://%s" % (u.scheme, u.netloc)}
+    port = (":%d" % u.port) if u.port else ""
+    if u.hostname in ("127.0.0.1", "localhost"):
+        out |= {"%s://127.0.0.1%s" % (u.scheme, port), "%s://localhost%s" % (u.scheme, port)}
+    return out
+
+
 def main(argv=None):
     global ARGS
     ap = argparse.ArgumentParser(description="The Swarm, seen: the arrangement, the larger model alongside, input against output.")
     ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--card-starts", action="store_true", help="draw each card's own Start button too (the Run card starts the whole of it)")
     ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent), help="the repository (default: the one this file is in)")
+    ap.add_argument("--site", default=os.environ.get("SWARM_SITE", ""), help="the address of the site this was started from: its page, and no other, may use this program")
     ARGS = ap.parse_args(argv)
+    SITES.clear()
+    SITES.update(site_origins(ARGS.site))
     global ENGINE_LOOKUP, ENGINES_SEEN, CARD_STARTS
     CARD_STARTS = bool(ARGS.card_starts)
     ENGINES_SEEN = True
