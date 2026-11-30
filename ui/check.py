@@ -3297,6 +3297,12 @@ try:
     (_lt / "specs").mkdir()
     (_lt / "specs" / "a.swoa.json").write_text("{}\n")
     (_lt / ".gitignore").write_text(".work/\n")
+    (_lt / "docs" / "images").mkdir(parents=True)
+    (_lt / "docs" / "images" / "big.png").write_text("a picture\n")
+    (_lt / "tests").mkdir()
+    (_lt / "tests" / "run.mjs").write_text("// checks\n")
+    (_lt / "ui" / "check.py").write_text("# checks\n")
+    (_lt / "CHANGELOG.md").write_text("changes\n")
     _g("add", "-A")
     _g("commit", "-q", "-m", "two")
     (_lt / "README.md").write_text("changed, and not committed\n")
@@ -3307,11 +3313,13 @@ try:
     _work = _snap.laid_out(_lt, worktree=True)
     _work_files = dict(_snap.app_files(_work))
     _sh.rmtree(_work, ignore_errors=True)
-    check("what goes on a site is the repository as it is COMMITTED, whole, its published SwOAs and its dot-files with it: what a person gets is what cloning it "
-          "would give them, and nothing uncommitted rides along; where what is committed could not be started from a site yet, nothing is written and it says "
-          "to commit first; and the files as they are can be asked for by name",
+    check("what goes on a site is what the dashboard needs to run, as it is COMMITTED, its published SwOAs with it, and nothing uncommitted rides along; the "
+          "documentation and its pictures, the checks and the repository's own housekeeping files do not go; where what is committed could not be started "
+          "from a site yet, nothing is written and it says to commit first; and the files as they are can be asked for by name",
           "commit it first" in _early and "bin/theswarm.mjs" in _early
-          and _head_files.get("README.md") == b"first\n" and "new.txt" not in _head_files and "specs/a.swoa.json" in _head_files and ".gitignore" in _head_files
+          and _head_files.get("README.md") == b"first\n" and "new.txt" not in _head_files and "specs/a.swoa.json" in _head_files and "ui/swarm_ui.py" in _head_files and "bin/theswarm.sh" in _head_files
+          and not any(n in _head_files for n in (".gitignore", "docs/images/big.png", "tests/run.mjs", "ui/check.py", "CHANGELOG.md"))
+          and _snap.runs("training/results/x.json") and _snap.runs("package.json") and _snap.runs("README.md") and not _snap.runs(".github/workflows/test.yml")
           and _work_files.get("README.md") == b"changed, and not committed\n" and "new.txt" in _work_files,
           [_early[:160], sorted(_head_files), sorted(_work_files)])
 finally:

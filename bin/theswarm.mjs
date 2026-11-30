@@ -5,8 +5,8 @@
 //   sh ~/.theswarm/app/bin/theswarm.sh              (any time after that: it checks the site for a newer copy, and runs
 //                                                    what it has where the site cannot be reached)
 // What it does, in order, and nothing else:
-//   1. reads the site's manifest.json: every file of The Swarm with its SHA-256 (the repository as it is committed, whole:
-//      what you get is what cloning it would give you)
+//   1. reads the site's manifest.json: every file The Swarm needs to run, with its SHA-256 (the program, training with its
+//      published proofs, and the published SwOAs, as they are committed; not the documentation or the checks)
 //   2. fetches the files this machine does not already have, and REFUSES to start if any one does not match that list
 //   3. starts The Swarm's dashboard on 127.0.0.1 (only this machine can reach it), told which site it came from: that
 //      site's page, and no other, may then use it, so the page the command was copied from carries on as the dashboard

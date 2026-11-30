@@ -19,9 +19,10 @@ makes the same page work on such a site, and become the real thing when the prog
   theswarm.mjs    the launcher it hands over to (bin/): fetch The Swarm from the site, check every file, start it
   manifest.json   every file of The Swarm with its SHA-256: the launcher fetches by this list and refuses what does not
                   match it
-  app/            those files: THE REPOSITORY AS IT IS COMMITTED, whole (its head), the published SwOAs in specs/ with it.
-                  What a person gets from the site is what they would get by cloning the repository, and the page they
-                  see before starting it is the page that clone would show them: nothing of this machine's own runs.
+  app/            those files: WHAT THE DASHBOARD NEEDS TO RUN, as it is committed (the repository's head): the program,
+                  training with its published proofs, and the published SwOAs in specs/. Not the documentation, the
+                  checks or the repository's own housekeeping (see runs() below): those are for a clone. The page a
+                  person sees before starting it is the page a clone would show them: nothing of this machine's own runs.
 
 HOW THE PAGE IS TAKEN. The repository's head is laid out in a folder of its own (as a clone would be); ITS dashboard is
 started there on a port of its own, on this machine only, with nothing looked up on the network; the whole page and every
@@ -307,12 +308,25 @@ def served_as(name):
     return "app/" + "/".join(parts)
 
 
+# WHAT A SITE CARRIES IS WHAT THE DASHBOARD NEEDS TO RUN, not the repository. The documentation and its pictures (more than
+# half of the repository's size), the checks, the tools for working on the repository and its own housekeeping files are
+# for someone who has cloned it: nothing that runs reads them. Left in: the program (src, bin, ui, python), training with
+# its published proofs, the published SwOAs (specs), package.json, and the README, LICENSE and NOTICE.
+NOT_TO_RUN_UNDER = ("docs/", "tests/", "tools/", "assets/")
+NOT_TO_RUN = {"ui/check.py", "ui/snapshot.py", "python/test_the_swarm.py", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md"}
+
+
+def runs(name):
+    """Is this file of the repository part of what runs? (a name that starts with a dot, at the top, never is)"""
+    return not (name.startswith(".") or name.startswith(NOT_TO_RUN_UNDER) or name in NOT_TO_RUN)
+
+
 def app_files(laid):
-    """Every file of the laid-out repository. -> [(its path in the repository, its bytes)], in order"""
+    """The files of the laid-out repository that the dashboard needs to run. -> [(its path in the repository, its bytes)], in order"""
     out = []
     for f in sorted(p for p in Path(laid).rglob("*") if p.is_file()):
         name = f.relative_to(laid).as_posix()
-        if "__pycache__" in name or name.startswith(".work/"):
+        if "__pycache__" in name or not runs(name):
             continue
         out.append((name, f.read_bytes()))
     return out

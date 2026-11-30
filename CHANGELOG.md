@@ -6,6 +6,12 @@ What changed, for a person deciding whether to update. Newest first. Versions fo
 
 The first version.
 
+- **A site carries what the dashboard needs to run, not the whole repository** (2026-11-30). What `ui/snapshot.py`
+  writes for a site held every committed file, so the copy was about 10 MB, more than half of it the documentation's
+  pictures. It now holds the program, training with its published proofs, the published SwOAs, `package.json` and the
+  README, LICENSE and NOTICE: about 3 MB. The documentation, the checks and the repository's own housekeeping files
+  are left for a clone; nothing that runs reads them. The one command fetches less and starts the same dashboard.
+
 - **The dashboard can be put on a site, and started from it with one command** (2026-11-30). The dashboard is a page
   served by a program on your own machine; a site that only serves files had no way to show it. `python3 ui/snapshot.py
   <folder>` now writes, for such a site, the dashboard's page, the repository as it is committed (whole, its published
