@@ -6,6 +6,10 @@ What changed, for a person deciding whether to update. Newest first. Versions fo
 
 The first version.
 
+- **A merge request that publishes a SwOA no longer fails the formatting check** (2026-11-29). Publish writes
+  `specs/<name>.swoa.json` whole, in its own layout, and the check that every file is formatted failed on it. A
+  published SwOA is now passed by the formatter, like the other files the trainers write whole; its hashes are of its
+  content, not its layout, so nothing about a spec changes.
 - **The search test is fitted to nothing and makes no model search** (2026-11-29). As first built it told a model
   to search first and handed back, once, an answer given before any search: on the proof run of LFM3 1.7B the larger
   model's answer was handed back on 264 of 300 questions, so the test measured that rule. And what a search returned was

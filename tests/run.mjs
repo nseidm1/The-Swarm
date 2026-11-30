@@ -14915,6 +14915,30 @@ const Q = [{ role: 'user', content: 'What is six times seven?' }];
   );
 }
 
+// ---- A PUBLISHED SwOA IS LEFT AS IT WAS WRITTEN. Publish writes specs/<name>.swoa.json whole (ui/data.py) and its merge
+// request holds those files alone, so the formatter is told to pass them by: the formatting check then cannot fail a
+// merge request that only publishes a SwOA (it did, once), and `npm run format` never rewrites one.
+{
+  const ignored = fs
+    .readFileSync(new URL('../.prettierignore', import.meta.url), 'utf8')
+    .split('\n')
+    .map((l) => l.trim());
+  const dir = new URL('../specs/', import.meta.url);
+  const specs = fs.readdirSync(dir).filter((f) => f.endsWith('.swoa.json'));
+  const read = specs.map((f) => {
+    try {
+      return JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8')).swoa.format === 'swoa';
+    } catch {
+      return false;
+    }
+  });
+  check(
+    'a published SwOA is passed by the formatter (.prettierignore names specs/*.swoa.json), and every one in specs/ reads',
+    ignored.includes('specs/*.swoa.json') && read.every(Boolean),
+    specs.length + ' in specs/',
+  );
+}
+
 // ---- WHICH ARRANGEMENT THE MODULE IS SERVED WITH (bin/published.mjs; bin/serve.sh): what this machine trained; else the SwOA
 // published for the lineup, so that a fresh clone serves the trained swarm a full proof run measured; else where every swarm starts
 {

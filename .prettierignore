@@ -5,6 +5,8 @@ training/results/
 training/states/
 training/state.json
 src/learned/
+# a published SwOA is written whole by Publish, and its merge request holds those files alone: never reformatted
+specs/*.swoa.json
 # Documents keep the line breaks they were written with
 *.md
 
