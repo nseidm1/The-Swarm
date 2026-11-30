@@ -3,6 +3,45 @@
 What the module scores, read with care. Every measurement, dated, is in [Measured, not claimed](measured.md); what has and
 has not been run is in [Status and limits](status.md).
 
+## LFM3 1.7B in every place, the proof run: 2026-11-29
+
+Against Nemotron 3.5 Lightning 30B, each task at its proof size (100 to 541 questions, 3,441 in all, 22 tasks), every
+model asked the same questions and marked by the same checker. The trained swarm is the published SwOA
+(`specs/lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b.swoa.json`, arrangement 12, no adapters). Percent right:
+
+| Body of work | The small model alone | As configured | Trained | The larger model | Verdict (margin 5 points) |
+| --- | --- | --- | --- | --- | --- |
+| Code (500) | 44.6 | 66.0 | 66.4 | 76.0 | short |
+| Instructions (541) | 71.0 | 71.2 | 64.5 | 74.9 | short |
+| Logic (500) | 16.4 | 76.6 | 83.4 | 90.4 | open |
+| Math (500) | 58.4 | 87.0 | 87.2 | 88.8 | parity |
+| Reasoning (600) | 12.3 | 59.0 | 92.5 | 75.3 | parity |
+| Search (300) | 33.0 | 45.7 | 43.3 | 31.7 | parity |
+| Tools (500) | 84.2 | 82.2 | 82.2 | 77.4 | parity |
+| All 3,441 | 45.8 | 70.8 | 76.4 | 76.0 | |
+
+Read it with care:
+
+- Over all the questions together the trained swarm scores what the larger model does: 76.4% against 76.0%, with
+  errors of 0.7 and 0.6. Training added 5.7 points to the swarm as configured (error 0.6: 312 questions better, 117 worse).
+- **The total is carried by the tasks the swarm has code for.** Ten of the 22 tasks are ones training wrote code for
+  (the BBH tasks of operations: arithmetic, word sorting, Dyck languages, boolean expressions, dates and the like). On
+  those 1,100 questions the trained swarm has 92.0% where the larger model has 83.8% (as configured: 69.4%). On the
+  other 12 tasks, 2,341 questions, it has 69.1% where the larger model has 72.3%, and that is 2.3 points below the
+  swarm as configured (71.4%): training cost a little where it wrote no code.
+- What training cost, by task: IFEval 71.2 to 64.5, GSM8K 86.7 to 78.7, BBH logical deduction 87 to 80. What it
+  gained: Dyck languages 2 to 100, word sorting 30 to 100, date understanding 47 to 72, boolean expressions 83 to 100.
+- Two tasks the larger model is weak on lift the swarm's total: Dyck languages (the larger model 31) and word sorting
+  (48), both answered by code; and BFCL's "no function fits" (the swarm 90, the larger model 48).
+- **Search, with its control.** Every model also answered the same 300 HotpotQA questions with no tool. The swarm:
+  11.7% from what it knows, 43.3% with the tool, so searching added 31.7 points; it searched on every question, 3.3
+  times a question. The larger model: 26.0% with no tool, 31.7% with it, a gain of 5.7; it did not search at all on
+  150 of the 300, and was right on 48 of those. The small model alone: 18.7% and 33.0%. The swarm's lead here is its
+  searching, not what it knows; and the larger model was offered the tool, never made to use it.
+- By the verdict rule (parity where the gap, less 1.645 of its error, is within 5 points): parity on four bodies of
+  work, short on code and instructions, open on logic. It is one run of each arrangement.
+- It agrees with the 460-question check below (79.1% against 78.0%), which read the same way.
+
 ## LFM3 1.7B in every place, before training and after: 2026-11-26
 
 Against Nemotron 3.5 Lightning 30B, 20 questions of each of 23 standard tasks. Training kept one change, on its own

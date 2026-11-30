@@ -2,6 +2,26 @@
 
 Every measurement, dated, newest first. Each is of the swarm named in it; the lineup has changed over time.
 
+## The proof run of LFM3 1.7B: 2026-11-29
+
+Run 2026-11-29T16-51-45-234Z (trained, arrangement 12, briefs 47202742f60b, no adapters) beside run
+2026-11-29T05-50-02-242Z (as configured), both against Nemotron 3.5 Lightning 30B: lm-evaluation-harness 0.4.13,
+bfcl-eval 2026.3.23, and HotpotQA full-wiki over a fixed copy of Wikipedia's opening paragraphs. 3,441 questions, 22
+tasks, 9 hours for the trained run.
+
+| | Small model alone | As configured | Trained | Larger model |
+| --- | --- | --- | --- | --- |
+| All 3,441 questions | 45.8% | 70.8% (error 0.7) | 76.4% (0.7) | 76.0% (0.6) |
+| The 10 tasks the swarm has code for (1,100) | | 69.4% | 92.0% | 83.8% |
+| The other 12 tasks (2,341) | | 71.4% | 69.1% | 72.3% |
+| Model calls a question | | 8.5 | 12 | 1 |
+| Tokens read / written a question | | 5,607 / 1,844 | 7,174 / 1,864 | |
+| Seconds a question | | 9.8 | 9.4 | 3.1 |
+
+Search, 300 questions, with no tool and with it: the swarm 11.7% and 43.3%; the larger model 26.0% and 31.7% (it did
+not search on 150 questions); the small model alone 18.7% and 33.0%. Every task and the reading of it:
+[Results](results.md).
+
 ## What context costs, and what works at once: 2026-11-26
 
 Measured on llama.cpp b12110, an M2 Ultra with 64 GB, twelve server slots of 4,096 tokens.

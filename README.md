@@ -89,17 +89,21 @@ trained on improve. [How it works](docs/how-it-works.md) · [Training](docs/trai
 
 ## Where it stands
 
-Early, and measured rather than claimed. Over 460 questions of standard tests, one small model in every place:
+Early, and measured rather than claimed. On standard tests, one small model in every place (the first row is a proof
+run of 3,441 questions; the others are checks of 460):
 
 | The small model | By itself | The swarm, before training | The swarm, trained | A 30B model |
 | --- | --- | --- | --- | --- |
+| LFM3 1.7B, proof run (2026-11-29) | 45.8% | 70.8% | 76.4% | 76.0% |
 | LFM3 1.7B (2026-11-26) | not measured | 65.2% | 79.1% | 78.0% |
 | LFM2.5 1.2B (2026-11-22 to 24) | 30.0% | 55.2% | 53.7% | 77.6% |
 
-On the first lineup the trained swarm reads as the 30B model does, in 2.1 GB of memory against 18. Read that with
-care: twenty questions a task is a check, not a proof; it is one run; and most of the gain is code answering four
-tasks of operations that were read before that code was written. On the other 19 tasks training gained 6.1 points,
-and the swarm stands at 74.7% where the 30B model has 80.0%. [Results](docs/results.md) · [Every measurement](docs/measured.md) · [Status and limits](docs/status.md)
+On the proof run the trained swarm scores what the 30B model does over all the questions together (76.4% against
+76.0%, with errors of 0.7 and 0.6), in 2.3 GB of memory against 18. Read that with care. By body of work it is at
+parity on four of seven (math, reasoning, tools, search), short on two (code, instructions) and undecided on one
+(logic). And the total is carried by ten tasks the swarm has code for: there it has 92.0% where the 30B model has
+83.8%, and on the other twelve 69.1% where the 30B model has 72.3%, a little below the swarm before training
+(71.4%). The 460-question check of 2026-11-26 read the same way. [Results](docs/results.md) · [Every measurement](docs/measured.md) · [Status and limits](docs/status.md)
 
 ## Learn more
 

@@ -11,7 +11,7 @@ Nemotron 3.5 Lightning 30B. They are taken from the page as it is served, with n
 is kept on the device.
 
 <p align="center">
-  <img src="images/dashboard-evaluate.png" alt="Evaluate the swarm while a run is going: the two evaluations side by side (as configured 68.5%, which is 89.1% of the larger model&#39;s score on 3341 questions; and a trained evaluation of 460 questions, asked at another size and not compared); who is being asked now, how many questions are answered, and the question in hand; and Every task, by body of work, folded to one line" width="860">
+  <img src="images/dashboard-evaluate.png" alt="Evaluate the swarm after a proof run: 100.5% of the larger model&#39;s score (76.4% against 75.9% on 3441 questions); the two evaluations side by side (as configured 70.8%, and trained 76.4%, a gain of 5.7 points: 312 questions better, 117 worse); and Every task, by body of work, folded to one line" width="860">
 </p>
 
 <p align="center"><em>Evaluate the swarm: the module&#39;s score as a share of the larger model&#39;s on the same questions, and the two evaluations Run sets side by side: as configured, which is the baseline, and trained. The three buttons open the same results as a line for every task, as a paper sets them out, and drawn.</em></p>
