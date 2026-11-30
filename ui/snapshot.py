@@ -298,6 +298,9 @@ def served_as(name):
     as well, so the word is kept out of the name altogether. Those go under another name, and the list says which name
     is which."""
     parts = ["dot-" + p[1:] if p.startswith(".") else p for p in name.split("/")]
+    # (and the same gateway answers 404 for anything in a folder called bin, though the pin holds it: found on the live
+    # site, where the one command stopped at app/bin/published.mjs. A folder of that name goes as "programs".)
+    parts = ["programs" if p == "bin" and i < len(parts) - 1 else p for i, p in enumerate(parts)]
     last = {"package.json": "pkg-json.txt", "package-lock.json": "pkg-lock-json.txt"}.get(parts[-1])
     if last:
         parts[-1] = last

@@ -3269,7 +3269,8 @@ check("the page written for a site is the dashboard itself, not a notice about i
       and _snap.PORTS == [8787, 8788, 8789]
       and "Nothing has to be installed first" in _made and "64 GB" in _made
       # (a site will not serve a file called package.json, nor a name that starts with a dot: they go under other names)
-      and _snap.served_as("package.json") == "app/pkg-json.txt" and "package" not in _snap.served_as("sub/package-lock.json") and _snap.served_as(".github/workflows/test.yml") == "app/dot-github/workflows/test.yml"
+      and _snap.served_as("package.json") == "app/pkg-json.txt" and "package" not in _snap.served_as("sub/package-lock.json")
+      and _snap.served_as("bin/theswarm.mjs") == "app/programs/theswarm.mjs" and _snap.served_as("a/bin/x") == "app/a/programs/x" and _snap.served_as("src/bin") == "app/src/bin" and _snap.served_as(".github/workflows/test.yml") == "app/dot-github/workflows/test.yml"
       and _snap.served_as(".gitignore") == "app/dot-gitignore" and _snap.served_as("src/index.mjs") == "app/src/index.mjs",
       [_made[:200]])
 
@@ -3322,7 +3323,7 @@ if _node:
     try:
         _site = _t / "site"
         (_site / "app" / "ui").mkdir(parents=True)
-        _files = {"ui/swarm_ui.py": b"print('the dashboard')\n", "package.json": b"{}\n", ".github/workflows/test.yml": b"on: push\n", ".gitignore": b".work/\n"}
+        _files = {"ui/swarm_ui.py": b"print('the dashboard')\n", "package.json": b"{}\n", ".github/workflows/test.yml": b"on: push\n", ".gitignore": b".work/\n", "bin/serve.sh": b"# serve\n"}
         _listed = []
         for _n, _raw in _files.items():
             _from = _snap.served_as(_n)
