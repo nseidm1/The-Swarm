@@ -47,6 +47,9 @@ ARGS = None
 # page the command was copied from carries on as the dashboard. With no --site, nothing outside this machine is accepted,
 # as before.
 SITES = set()
+# (has the page of that site reached this program yet? The launcher asks: a browser that will not let a site's page reach
+# this machine never gets here, and the launcher then opens the dashboard at its own address. bin/theswarm.mjs)
+SITE_SEEN = {"n": 0}
 # THE CARDS' OWN START BUTTONS ARE NOT DRAWN: the Run card starts and stops the whole of it, each step on the same questions
 # (training/run.sh). A step started by itself from its card measured another state of the swarm than the steps before it, which
 # is how stored results stopped being comparable. `--card-starts` draws them again, for a person who wants one step alone.
@@ -7137,6 +7140,7 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get("origin", "")
         if not origin or origin not in SITES:
             return []
+        SITE_SEEN["n"] += 1
         return [("access-control-allow-origin", origin), ("vary", "Origin"), ("access-control-allow-private-network", "true")]
 
     def do_OPTIONS(self):  # noqa: N802
@@ -7177,7 +7181,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(JS, 200, "text/javascript; charset=utf-8")
         # (what a page asks to find this program: which program it is, and nothing of this machine)
         if u.path == "/api/hello":
-            return self._send(json.dumps({"app": "theswarm", "build": BUILD}), kind="application/json")
+            return self._send(json.dumps({"app": "theswarm", "build": BUILD, "site": SITE_SEEN["n"] > 0}), kind="application/json")
         # (the page's faces, carried with it: ui/fonts, by name and nothing else)
         if u.path.startswith("/fonts/"):
             name = u.path[len("/fonts/"):]

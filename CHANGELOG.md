@@ -6,6 +6,12 @@ What changed, for a person deciding whether to update. Newest first. Versions fo
 
 The first version.
 
+- **Where a browser keeps the site's page from your machine, the dashboard opens at its own address** (2026-11-30).
+  Brave does not let a site's page reach a program on the machine it is open on, and Chrome asks first, so the page
+  the command was copied from could go on "Waiting for the command" beside a Swarm that was running. The launcher now
+  waits a few seconds for that page to arrive; where it has not, it opens the dashboard at `http://127.0.0.1:<port>/`,
+  which every browser allows, and says so. The waiting page says the same after twenty seconds.
+
 - **A site copy's version covers its page** (2026-11-30). The version `ui/snapshot.py` gives a site copy was worked out
   from the files The Swarm runs from. The page is made by that tool and is not one of them, so a change to the page
   alone left the version as it was, and a publisher was told there was nothing new to publish. The version now covers

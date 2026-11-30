@@ -132,7 +132,7 @@ SHIM = r"""
     barred:['Your browser is keeping this page from this machine','Allow "Local network access" for this site (the icon at the left of the address bar, then Site settings), and reload the page.']};
   const paint=()=>{const d=$('#start-swarm');if(!d)return;const s=d.querySelector('.state');s.hidden=mode==='idle';s.dataset.state=mode;if(mode==='idle')return;
     const w=mode==='waiting'?['Waiting for the command',
-      Date.now()-since>90000?'Nothing seen yet. If Terminal says The Swarm is running, this browser is not letting the page reach this machine: allow "Local network access" for this site, or open the address Terminal shows.'
+      Date.now()-since>20000?'Nothing seen yet. If Terminal says The Swarm is running, this browser is not letting the page reach this machine; your dashboard opens at its own address instead.'
       :may==='prompt'?'Paste it into Terminal and press Return. If your browser asks to let this page reach apps on this device, allow it: that is how the page finds The Swarm. This page carries on by itself.'
       :'Paste it into Terminal and press Return. This page carries on by itself.']:WORDS[mode];
     const mark=mode==='waiting'?'<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>':mode==='joining'?'<span class="spin" aria-hidden="true"></span>':'<span class="dot" aria-hidden="true"></span>';

@@ -210,3 +210,39 @@ child.on('error', (e) =>
 );
 child.on('exit', (code) => process.exit(code === null ? 0 : code));
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => child.kill(sig));
+
+// WHERE THE DASHBOARD SHOWS. The page the command was copied from is looking for this program, and carries on as the
+// dashboard when it finds it. A browser may not let a site's page reach this machine at all (Brave does not, and Chrome
+// asks first): the page then never arrives, and would go on waiting. So this waits a few seconds for the page, and where
+// it has not come, opens the dashboard at its own address, which every browser allows. SWARM_NO_OPEN=1: never opens.
+if (base && !shared) {
+  const seen = async () => {
+    try {
+      const j = await (
+        await fetch('http://127.0.0.1:' + port + '/api/hello', { signal: AbortSignal.timeout(1500) })
+      ).json();
+      return j && j.app === 'theswarm' ? (j.site ? 'page' : 'up') : '';
+    } catch {
+      return '';
+    }
+  };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let up = 0;
+  let got = '';
+  const LIMIT = Number(process.env.SWARM_ATTACH_MS) || 8000;
+  for (let t = 0; t < 60000 && got !== 'page'; t += 400) {
+    got = await seen();
+    if (got && !up) up = Date.now();
+    if (up && Date.now() - up > LIMIT) break;
+    await wait(400);
+  }
+  if (got === 'page') say('your dashboard is in the browser, on the page you copied this from. Go back to it.');
+  else if (up) {
+    const own = 'http://127.0.0.1:' + port + '/';
+    say('this browser is not letting that page reach this machine, so your dashboard is at its own address: ' + own);
+    if (process.env.SWARM_NO_OPEN !== '1' && process.platform === 'darwin')
+      spawn('open', [own], { stdio: 'ignore', detached: true })
+        .on('error', () => say('open that address in your browser'))
+        .unref();
+  }
+}

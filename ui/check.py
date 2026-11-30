@@ -3268,6 +3268,10 @@ check("the page written for a site is the dashboard itself, not a notice about i
       # (the state line follows The Crew's Start card: nothing shown and nothing looked for until the command is copied, then waiting with a way to stop looking)
       and '<div class="state" role="status" aria-live="polite" hidden></div>' in _made and "Waiting for the command" in _made and "data-start-stop" in _made
       and "if(!base){mode='waiting';since=Date.now();paint();}tick();" in _made and "Bringing this page over to it" in _made
+      # (and where the page never reaches this machine, the launcher opens the dashboard at its own address: it asks the program whether the site's page has come)
+      and "your dashboard opens at its own address instead" in _made and '"site": SITE_SEEN["n"] > 0' in Path(swarm_ui.__file__).read_text()
+      and "j.site ? 'page' : 'up'" in (Path(swarm_ui.__file__).resolve().parent.parent / "bin" / "theswarm.mjs").read_text()
+      and "spawn('open', [own]" in (Path(swarm_ui.__file__).resolve().parent.parent / "bin" / "theswarm.mjs").read_text()
       and "does not run on Windows or on Linux" in _made
       and _made.index("window.fetch=") < _made.index("let a=1;") and "url('fonts/figtree-latin.woff2')" in _made and "url('/fonts/" not in _made
       and "<\\/script>" in _made and _made.count("</script>") == 2
@@ -3363,7 +3367,7 @@ if _node:
         _ports = ",".join(str(_s.getsockname()[1]) for _s in _socks)
         for _s in _socks:
             _s.close()
-        _env = dict(os.environ, SWARM_HOME=str(_t / "home"), SWARM_PYTHON=str(_py), SWARM_PORTS=_ports)
+        _env = dict(os.environ, SWARM_HOME=str(_t / "home"), SWARM_PYTHON=str(_py), SWARM_PORTS=_ports, SWARM_NO_OPEN="1")
         _launcher = str(Path(swarm_ui.__file__).resolve().parent.parent / "bin" / "theswarm.mjs")
         _first = _sp.run([_node, _launcher, _url], capture_output=True, text=True, env=_env, timeout=120)
         _app = _t / "home" / "app"
