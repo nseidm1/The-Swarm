@@ -1,0 +1,2303 @@
+{
+  "swoa": {
+    "format": "swoa",
+    "version": 1,
+    "name": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b",
+    "baseModuleSha256": "49f8a6c5b80f5dc1d6972fd8e06d70116881d219c4a42cfe6a84d540dce263e9",
+    "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+    "recipeSha256": "3d94fcd93750a0ec2fe372a7eef106784332ffa488bc1cff67ae545a3ad6635c",
+    "writtenAt": "2026-11-30T01:54:32+00:00",
+    "is": "a SwOA (Swarm Orchestration Adaptation) spec: applied to this swarm module (baseModule) it tunes it toward parity with the target, as the proof measures. Two SwOAs with the same recipeSha256 make the same module."
+  },
+  "baseModule": {
+    "members": {
+      "a": {
+        "id": "lfm3-1.7b",
+        "name": "LFM3 1.7B",
+        "by": "Liquid AI",
+        "params": 1.7,
+        "license": "LFM Open License v1.0",
+        "repo": "LiquidAI/LFM3-1.7B-GGUF",
+        "rev": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+        "file": "LFM3-1.7B-Q4_K_M.gguf",
+        "bytes": 1099627808,
+        "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+        "serve": [
+          "--reasoning-budget",
+          "0"
+        ]
+      },
+      "b": {
+        "id": "lfm3-1.7b",
+        "name": "LFM3 1.7B",
+        "by": "Liquid AI",
+        "params": 1.7,
+        "license": "LFM Open License v1.0",
+        "repo": "LiquidAI/LFM3-1.7B-GGUF",
+        "rev": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+        "file": "LFM3-1.7B-Q4_K_M.gguf",
+        "bytes": 1099627808,
+        "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+        "serve": [
+          "--reasoning-budget",
+          "0"
+        ]
+      }
+    },
+    "decider": {
+      "id": "none",
+      "name": "A small model of the swarm",
+      "by": "The Swarm",
+      "params": 0,
+      "memGb": 0,
+      "license": "",
+      "needs": "nothing more: one of the swarm's own small models decides",
+      "serve": {
+        "kind": "none"
+      },
+      "runsOn": [
+        "mac",
+        "cuda"
+      ],
+      "about": "No decision model is loaded. Where the drafts differ, one slot of the swarm is shown every different answer and its word settles it (SwOA specification O.6.6, HOW alone). A judge must be named for training, since no decider is there to read whether two answers say the same."
+    },
+    "engine": {
+      "name": "llama.cpp",
+      "site": "https://github.com/ggml-org/llama.cpp",
+      "version": "1.0.0",
+      "build": "b12359",
+      "minBuild": 11960,
+      "builds": {
+        "darwin-x64": {
+          "asset": "llama-b12359-bin-macos-x64.tar.gz",
+          "bytes": 12661621,
+          "sha256": "25320d529077ef5a3d16e7b5da26438f221d88c8c0930a32b0c79457f5eede56"
+        },
+        "darwin-arm64": {
+          "asset": "llama-b12359-bin-macos-arm64.tar.gz",
+          "bytes": 16907811,
+          "sha256": "82b00abc740160e1b9980e6cc79c117345fa34af058c80e6c0a69aa8ddccde75"
+        },
+        "linux-x64": {
+          "asset": "llama-b12359-bin-ubuntu-x64.tar.gz",
+          "bytes": 23311084,
+          "sha256": "0bc1f091e8916102b6d8f2cf944233a620e90a0f856c72d0ce41150c65c2e72e"
+        },
+        "linux-arm64": {
+          "asset": "llama-b12359-bin-ubuntu-arm64.tar.gz",
+          "bytes": 18949862,
+          "sha256": "dc7aa17a67884619b7223870aca9fd6addbc01717713b04a714add1c31137359"
+        }
+      }
+    }
+  },
+  "runtime": {
+    "library": "the-swarm",
+    "version": "0.1.0"
+  },
+  "target": {
+    "id": "nemotron35-30b",
+    "name": "Nemotron 3.5 Lightning 30B",
+    "by": "NVIDIA, served by TensorFold",
+    "params": 30
+  },
+  "proof": {
+    "goal": "parity with the target model, as an established LLM evaluation harness measures it",
+    "rule": "a result counts as proof of this SwOA only when it was measured on it (this configuration, this arrangementSha256, the adapters the recipe pins) and asks at least 100 questions of its task; one on this SwOA that asks fewer is listed as a check (proof: false)",
+    "margin": 0.05,
+    "verdictRule": "for each capability, over the questions of its tasks together: parity when gap - 1.645 x gapStderr >= -margin, short when gap + 1.645 x gapStderr < -margin, open otherwise",
+    "capabilities": [
+      {
+        "id": "code",
+        "name": "Code",
+        "tasks": [
+          "humaneval_instruct",
+          "mbpp_instruct"
+        ],
+        "proof": true,
+        "margin": 0.05,
+        "n": 500,
+        "gap": -0.096,
+        "gapStderr": 0.0205,
+        "verdict": "short"
+      },
+      {
+        "id": "instructions",
+        "name": "Instructions",
+        "tasks": [
+          "ifeval"
+        ],
+        "proof": true,
+        "margin": 0.05,
+        "n": 541,
+        "gap": -0.1035,
+        "gapStderr": 0.0232,
+        "verdict": "short"
+      },
+      {
+        "id": "logic",
+        "name": "Logic",
+        "tasks": [
+          "bbh_cot_fewshot_date_understanding",
+          "bbh_cot_fewshot_formal_fallacies",
+          "bbh_cot_fewshot_logical_deduction_three_objects",
+          "bbh_cot_fewshot_temporal_sequences",
+          "bbh_cot_fewshot_web_of_lies"
+        ],
+        "proof": true,
+        "margin": 0.05,
+        "n": 500,
+        "gap": -0.07,
+        "gapStderr": 0.0192,
+        "verdict": "open"
+      },
+      {
+        "id": "math",
+        "name": "Math",
+        "tasks": [
+          "bbh_cot_fewshot_multistep_arithmetic_two",
+          "gsm8k"
+        ],
+        "proof": true,
+        "margin": 0.05,
+        "n": 500,
+        "gap": -0.02,
+        "gapStderr": 0.0162,
+        "verdict": "parity"
+      },
+      {
+        "id": "reasoning",
+        "name": "Reasoning",
+        "tasks": [
+          "bbh_cot_fewshot_boolean_expressions",
+          "bbh_cot_fewshot_dyck_languages",
+          "bbh_cot_fewshot_object_counting",
+          "bbh_cot_fewshot_penguins_in_a_table",
+          "bbh_cot_fewshot_tracking_shuffled_objects_three_objects",
+          "bbh_cot_fewshot_word_sorting"
+        ],
+        "proof": true,
+        "margin": 0.05,
+        "n": 600,
+        "gap": 0.1717,
+        "gapStderr": 0.0216,
+        "verdict": "parity"
+      },
+      {
+        "id": "search",
+        "name": "Search",
+        "tasks": [
+          "hotpotqa_fullwiki_search"
+        ],
+        "proof": true,
+        "margin": 0.05,
+        "n": 300,
+        "gap": 0.1167,
+        "gapStderr": 0.0311,
+        "verdict": "parity"
+      },
+      {
+        "id": "tools",
+        "name": "Tools",
+        "tasks": [
+          "bfcl_irrelevance",
+          "bfcl_multiple",
+          "bfcl_parallel",
+          "bfcl_parallel_multiple",
+          "bfcl_simple_python"
+        ],
+        "proof": true,
+        "margin": 0.05,
+        "n": 500,
+        "gap": 0.048,
+        "gapStderr": 0.0223,
+        "verdict": "parity"
+      }
+    ],
+    "claims": {
+      "claimed": [
+        "Code",
+        "Instructions",
+        "Logic",
+        "Math",
+        "Reasoning",
+        "Search",
+        "Tools"
+      ],
+      "notClaimed": [
+        "long conversations (the module keeps the last turns of one)",
+        "speed (an answer is several model calls)",
+        "anything but text",
+        "knowledge with no tool offered"
+      ]
+    },
+    "results": [
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "humaneval_instruct",
+        "name": "HumanEval",
+        "item": "code",
+        "itemName": "Code",
+        "metric": "pass@1",
+        "filter": "create_test",
+        "n": 164,
+        "of": 164,
+        "swoa": {
+          "value": 0.7987804878048781,
+          "stderr": 0.031401830678832766
+        },
+        "target": {
+          "value": 0.8475609756097561,
+          "stderr": 0.02815397717691933
+        },
+        "gap": -0.0488,
+        "gapStderr": 0.0332,
+        "paired": true,
+        "pairs": {
+          "n": 164,
+          "onlySwoa": 11,
+          "onlyTarget": 19
+        },
+        "unread": {
+          "swoa": 1,
+          "target": 0,
+          "alone": 3
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "mbpp_instruct",
+        "name": "MBPP",
+        "item": "code",
+        "itemName": "Code",
+        "metric": "pass_at_1",
+        "filter": "extract_code",
+        "n": 336,
+        "of": 500,
+        "swoa": {
+          "value": 0.5982142857142857,
+          "stderr": 0.02678571428571425
+        },
+        "target": {
+          "value": 0.7172619047619048,
+          "stderr": 0.02460416569141962
+        },
+        "gap": -0.119,
+        "gapStderr": 0.0258,
+        "paired": true,
+        "pairs": {
+          "n": 336,
+          "onlySwoa": 20,
+          "onlyTarget": 60
+        },
+        "unread": {
+          "swoa": 0,
+          "target": 0,
+          "alone": 0
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "ifeval",
+        "name": "IFEval",
+        "item": "instructions",
+        "itemName": "Instructions",
+        "metric": "prompt_level_strict_acc",
+        "filter": "none",
+        "n": 541,
+        "of": 541,
+        "swoa": {
+          "value": 0.6451016635859519,
+          "stderr": 0.02059060857592648
+        },
+        "target": {
+          "value": 0.7486136783733827,
+          "stderr": 0.018668216152240437
+        },
+        "gap": -0.1035,
+        "gapStderr": 0.0232,
+        "paired": true,
+        "pairs": {
+          "n": 541,
+          "onlySwoa": 54,
+          "onlyTarget": 110
+        },
+        "unread": {
+          "swoa": 0,
+          "target": 0,
+          "alone": 0
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "bbh_cot_fewshot_date_understanding",
+        "name": "BBH date understanding",
+        "item": "logic",
+        "itemName": "Logic",
+        "metric": "exact_match",
+        "filter": "get-answer",
+        "n": 100,
+        "of": 250,
+        "swoa": {
+          "value": 0.72,
+          "stderr": 0.04512608598542127
+        },
+        "target": {
+          "value": 0.89,
+          "stderr": 0.03144660377352203
+        },
+        "gap": -0.17,
+        "gapStderr": 0.047,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 4,
+          "onlyTarget": 21
+        },
+        "unread": {
+          "swoa": 13,
+          "target": 2,
+          "alone": 86
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "bbh_cot_fewshot_formal_fallacies",
+        "name": "BBH formal fallacies",
+        "item": "logic",
+        "itemName": "Logic",
+        "metric": "exact_match",
+        "filter": "get-answer",
+        "n": 100,
+        "of": 250,
+        "swoa": {
+          "value": 0.68,
+          "stderr": 0.046882617226215034
+        },
+        "target": {
+          "value": 0.78,
+          "stderr": 0.04163331998932262
+        },
+        "gap": -0.1,
+        "gapStderr": 0.0574,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 12,
+          "onlyTarget": 22
+        },
+        "unread": {
+          "swoa": 0,
+          "target": 9,
+          "alone": 100
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "bbh_cot_fewshot_logical_deduction_three_objects",
+        "name": "BBH logical deduction",
+        "item": "logic",
+        "itemName": "Logic",
+        "metric": "exact_match",
+        "filter": "get-answer",
+        "n": 100,
+        "of": 250,
+        "swoa": {
+          "value": 0.8,
+          "stderr": 0.04020151261036844
+        },
+        "target": {
+          "value": 0.95,
+          "stderr": 0.021904291355759057
+        },
+        "gap": -0.15,
+        "gapStderr": 0.0456,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 4,
+          "onlyTarget": 19
+        },
+        "unread": {
+          "swoa": 8,
+          "target": 0,
+          "alone": 98
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "bbh_cot_fewshot_temporal_sequences",
+        "name": "BBH temporal sequences",
+        "item": "logic",
+        "itemName": "Logic",
+        "metric": "exact_match",
+        "filter": "get-answer",
+        "n": 100,
+        "of": 250,
+        "swoa": {
+          "value": 0.97,
+          "stderr": 0.017144660799776522
+        },
+        "target": {
+          "value": 0.9,
+          "stderr": 0.030151134457776348
+        },
+        "gap": 0.07,
+        "gapStderr": 0.0354,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 10,
+          "onlyTarget": 3
+        },
+        "unread": {
+          "swoa": 1,
+          "target": 0,
+          "alone": 100
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "bbh_cot_fewshot_web_of_lies",
+        "name": "BBH web of lies",
+        "item": "logic",
+        "itemName": "Logic",
+        "metric": "exact_match",
+        "filter": "get-answer",
+        "n": 100,
+        "of": 250,
+        "swoa": {
+          "value": 1,
+          "stderr": 0
+        },
+        "target": {
+          "value": 1,
+          "stderr": 0
+        },
+        "gap": 0,
+        "gapStderr": 0.0,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 0,
+          "onlyTarget": 0
+        },
+        "unread": {
+          "swoa": 0,
+          "target": 0,
+          "alone": 2
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "bbh_cot_fewshot_multistep_arithmetic_two",
+        "name": "BBH multistep arithmetic",
+        "item": "math",
+        "itemName": "Math",
+        "metric": "exact_match",
+        "filter": "get-answer",
+        "n": 200,
+        "of": 250,
+        "swoa": {
+          "value": 1,
+          "stderr": 0
+        },
+        "target": {
+          "value": 0.985,
+          "stderr": 0.008616625276509289
+        },
+        "gap": 0.015,
+        "gapStderr": 0.0086,
+        "paired": true,
+        "pairs": {
+          "n": 200,
+          "onlySwoa": 3,
+          "onlyTarget": 0
+        },
+        "unread": {
+          "swoa": 0,
+          "target": 0,
+          "alone": 173
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "gsm8k",
+        "name": "GSM8K",
+        "item": "math",
+        "itemName": "Math",
+        "metric": "exact_match",
+        "filter": "flexible-extract",
+        "n": 300,
+        "of": 1319,
+        "swoa": {
+          "value": 0.7866666666666666,
+          "stderr": 0.02369131349654082
+        },
+        "target": {
+          "value": 0.8233333333333334,
+          "stderr": 0.022056142680706717
+        },
+        "gap": -0.0367,
+        "gapStderr": 0.0263,
+        "paired": true,
+        "pairs": {
+          "n": 300,
+          "onlySwoa": 25,
+          "onlyTarget": 38
+        },
+        "unread": {
+          "swoa": 13,
+          "target": 0,
+          "alone": 0
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "bbh_cot_fewshot_boolean_expressions",
+        "name": "BBH boolean expressions",
+        "item": "reasoning",
+        "itemName": "Reasoning",
+        "metric": "exact_match",
+        "filter": "get-answer",
+        "n": 100,
+        "of": 250,
+        "swoa": {
+          "value": 1,
+          "stderr": 0
+        },
+        "target": {
+          "value": 0.95,
+          "stderr": 0.02190429135575903
+        },
+        "gap": 0.05,
+        "gapStderr": 0.0218,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 5,
+          "onlyTarget": 0
+        },
+        "unread": {
+          "swoa": 0,
+          "target": 1,
+          "alone": 99
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "bbh_cot_fewshot_dyck_languages",
+        "name": "BBH Dyck languages",
+        "item": "reasoning",
+        "itemName": "Reasoning",
+        "metric": "exact_match",
+        "filter": "get-answer",
+        "n": 100,
+        "of": 250,
+        "swoa": {
+          "value": 1,
+          "stderr": 0
+        },
+        "target": {
+          "value": 0.31,
+          "stderr": 0.04648231987117316
+        },
+        "gap": 0.69,
+        "gapStderr": 0.0462,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 69,
+          "onlyTarget": 0
+        },
+        "unread": {
+          "swoa": 0,
+          "target": 14,
+          "alone": 100
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "bbh_cot_fewshot_object_counting",
+        "name": "BBH object counting",
+        "item": "reasoning",
+        "itemName": "Reasoning",
+        "metric": "exact_match",
+        "filter": "get-answer",
+        "n": 100,
+        "of": 250,
+        "swoa": {
+          "value": 0.78,
+          "stderr": 0.04163331998932263
+        },
+        "target": {
+          "value": 0.94,
+          "stderr": 0.023868325657594162
+        },
+        "gap": -0.16,
+        "gapStderr": 0.0463,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 4,
+          "onlyTarget": 20
+        },
+        "unread": {
+          "swoa": 0,
+          "target": 0,
+          "alone": 72
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "bbh_cot_fewshot_penguins_in_a_table",
+        "name": "BBH penguins in a table",
+        "item": "reasoning",
+        "itemName": "Reasoning",
+        "metric": "exact_match",
+        "filter": "get-answer",
+        "n": 100,
+        "of": 146,
+        "swoa": {
+          "value": 0.82,
+          "stderr": 0.038612291966536934
+        },
+        "target": {
+          "value": 0.85,
+          "stderr": 0.03588702812826371
+        },
+        "gap": -0.03,
+        "gapStderr": 0.0538,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 13,
+          "onlyTarget": 16
+        },
+        "unread": {
+          "swoa": 12,
+          "target": 3,
+          "alone": 100
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "bbh_cot_fewshot_tracking_shuffled_objects_three_objects",
+        "name": "BBH shuffled objects",
+        "item": "reasoning",
+        "itemName": "Reasoning",
+        "metric": "exact_match",
+        "filter": "get-answer",
+        "n": 100,
+        "of": 250,
+        "swoa": {
+          "value": 0.95,
+          "stderr": 0.02190429135575906
+        },
+        "target": {
+          "value": 0.99,
+          "stderr": 0.009999999999999998
+        },
+        "gap": -0.04,
+        "gapStderr": 0.0242,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 1,
+          "onlyTarget": 5
+        },
+        "unread": {
+          "swoa": 1,
+          "target": 0,
+          "alone": 43
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "lm-evaluation-harness",
+          "version": "0.4.13"
+        },
+        "task": "bbh_cot_fewshot_word_sorting",
+        "name": "BBH word sorting",
+        "item": "reasoning",
+        "itemName": "Reasoning",
+        "metric": "exact_match",
+        "filter": "get-answer",
+        "n": 100,
+        "of": 250,
+        "swoa": {
+          "value": 1,
+          "stderr": 0
+        },
+        "target": {
+          "value": 0.48,
+          "stderr": 0.050211673156867795
+        },
+        "gap": 0.52,
+        "gapStderr": 0.05,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 52,
+          "onlyTarget": 0
+        },
+        "unread": {
+          "swoa": 0,
+          "target": 11,
+          "alone": 93
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "hotpotqa-fullwiki",
+          "version": "BEIR corpus a7e8bab"
+        },
+        "task": "hotpotqa_fullwiki_search",
+        "name": "HotpotQA with a search tool",
+        "item": "search",
+        "itemName": "Search",
+        "metric": "answer_in_reply",
+        "filter": "none",
+        "n": 300,
+        "of": 300,
+        "swoa": {
+          "value": 0.43333333333333335,
+          "stderr": 0.02860976264351941
+        },
+        "target": {
+          "value": 0.31666666666666665,
+          "stderr": 0.026856959922826266
+        },
+        "gap": 0.1167,
+        "gapStderr": 0.0311,
+        "paired": true,
+        "pairs": {
+          "n": 300,
+          "onlySwoa": 63,
+          "onlyTarget": 28
+        },
+        "tools": "search, over a fixed copy of Wikipedia's opening paragraphs",
+        "targetAsked": "written",
+        "targetWays": {
+          "tools": {
+            "value": 0.25666666666666665,
+            "stderr": 0.02521830610812239
+          },
+          "written": {
+            "value": 0.31666666666666665,
+            "stderr": 0.026856959922826266
+          }
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "bfcl-eval",
+          "version": "2026.3.23"
+        },
+        "task": "bfcl_irrelevance",
+        "name": "BFCL no function fits",
+        "item": "tools",
+        "itemName": "Tools",
+        "metric": "accuracy",
+        "filter": "none",
+        "n": 100,
+        "of": 240,
+        "swoa": {
+          "value": 0.9,
+          "stderr": 0.03
+        },
+        "target": {
+          "value": 0.48,
+          "stderr": 0.049959983987187186
+        },
+        "gap": 0.42,
+        "gapStderr": 0.0494,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 42,
+          "onlyTarget": 0
+        },
+        "tools": "the functions each question offers",
+        "targetAsked": "written",
+        "targetWays": {
+          "tools": {
+            "value": 0.92,
+            "stderr": 0.027129319932501065
+          },
+          "written": {
+            "value": 0.48,
+            "stderr": 0.049959983987187186
+          }
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "bfcl-eval",
+          "version": "2026.3.23"
+        },
+        "task": "bfcl_multiple",
+        "name": "BFCL one of several functions",
+        "item": "tools",
+        "itemName": "Tools",
+        "metric": "accuracy",
+        "filter": "none",
+        "n": 100,
+        "of": 200,
+        "swoa": {
+          "value": 0.9,
+          "stderr": 0.03
+        },
+        "target": {
+          "value": 0.96,
+          "stderr": 0.019595917942265433
+        },
+        "gap": -0.06,
+        "gapStderr": 0.031,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 2,
+          "onlyTarget": 8
+        },
+        "tools": "the functions each question offers",
+        "targetAsked": "written",
+        "targetWays": {
+          "tools": {
+            "value": 0.81,
+            "stderr": 0.03923009049186606
+          },
+          "written": {
+            "value": 0.96,
+            "stderr": 0.019595917942265433
+          }
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "bfcl-eval",
+          "version": "2026.3.23"
+        },
+        "task": "bfcl_parallel",
+        "name": "BFCL several calls at once",
+        "item": "tools",
+        "itemName": "Tools",
+        "metric": "accuracy",
+        "filter": "none",
+        "n": 100,
+        "of": 200,
+        "swoa": {
+          "value": 0.74,
+          "stderr": 0.04386342439892262
+        },
+        "target": {
+          "value": 0.77,
+          "stderr": 0.042083250825001625
+        },
+        "gap": -0.03,
+        "gapStderr": 0.0574,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 15,
+          "onlyTarget": 18
+        },
+        "tools": "the functions each question offers",
+        "targetAsked": "written",
+        "targetWays": {
+          "tools": {
+            "value": 0.2,
+            "stderr": 0.04
+          },
+          "written": {
+            "value": 0.77,
+            "stderr": 0.042083250825001625
+          }
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "bfcl-eval",
+          "version": "2026.3.23"
+        },
+        "task": "bfcl_parallel_multiple",
+        "name": "BFCL several calls of several functions",
+        "item": "tools",
+        "itemName": "Tools",
+        "metric": "accuracy",
+        "filter": "none",
+        "n": 100,
+        "of": 200,
+        "swoa": {
+          "value": 0.72,
+          "stderr": 0.0448998886412873
+        },
+        "target": {
+          "value": 0.7,
+          "stderr": 0.045825756949558406
+        },
+        "gap": 0.02,
+        "gapStderr": 0.0529,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 15,
+          "onlyTarget": 13
+        },
+        "tools": "the functions each question offers",
+        "targetAsked": "written",
+        "targetWays": {
+          "tools": {
+            "value": 0.35,
+            "stderr": 0.047696960070847276
+          },
+          "written": {
+            "value": 0.7,
+            "stderr": 0.045825756949558406
+          }
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      },
+      {
+        "harness": {
+          "name": "bfcl-eval",
+          "version": "2026.3.23"
+        },
+        "task": "bfcl_simple_python",
+        "name": "BFCL one function",
+        "item": "tools",
+        "itemName": "Tools",
+        "metric": "accuracy",
+        "filter": "none",
+        "n": 100,
+        "of": 400,
+        "swoa": {
+          "value": 0.85,
+          "stderr": 0.035707142142714254
+        },
+        "target": {
+          "value": 0.96,
+          "stderr": 0.019595917942265433
+        },
+        "gap": -0.11,
+        "gapStderr": 0.0343,
+        "paired": true,
+        "pairs": {
+          "n": 100,
+          "onlySwoa": 1,
+          "onlyTarget": 12
+        },
+        "tools": "the functions each question offers",
+        "targetAsked": "written",
+        "targetWays": {
+          "tools": {
+            "value": 0.83,
+            "stderr": 0.037563279941985904
+          },
+          "written": {
+            "value": 0.96,
+            "stderr": 0.019595917942265433
+          }
+        },
+        "proof": true,
+        "at": "2026-11-30T01:52:27.944Z",
+        "runId": "2026-11-29T16-51-45-234Z",
+        "arrangementSha256": "c74901c7c74677575ea75905d7123d22999c31d983ed150159384da3189b8b4f",
+        "configuration": "lfm3-1.7b+lfm3-1.7b+none--nemotron35-30b"
+      }
+    ],
+    "proven": 22
+  },
+  "name": "The Swarm",
+  "id": "swarm-lfm3-1.7b+lfm3-1.7b",
+  "what": "Two small models that answer as one, trained toward parity with a larger model: scoring no worse than it, within a margin, on established tests of what it can do.",
+  "card": {
+    "id": "swarm-lfm3-1.7b+lfm3-1.7b",
+    "engine": "swarm",
+    "family": "Swarm",
+    "name": "The Swarm",
+    "size": "Two small models",
+    "params": 3.4,
+    "memGb": 2.3,
+    "bytes": 2199255616,
+    "pace": "unmeasured",
+    "secondsPerReply": null,
+    "badge": "In training · pass 1",
+    "trainedOn": [
+      "Programming and its conversation",
+      "Code",
+      "Math",
+      "Logic",
+      "Reasoning",
+      "Instructions",
+      "Tools",
+      "Search"
+    ],
+    "plain": "Two small models (LFM3 1.7B and LFM3 1.7B), decided by A small model of the swarm, answering as one. In its first pass of training against Nemotron 3.5 Lightning 30B."
+  },
+  "requirements": {
+    "engine": "llama.cpp, build 11960 or later (pinned: b12359)",
+    "platforms": [
+      "mac",
+      "cuda"
+    ],
+    "platformsAre": "where the decider runs (mac: Apple silicon; cuda: an NVIDIA GPU); the small models run wherever llama.cpp does",
+    "decider": "nothing more: one of the swarm's own small models decides",
+    "memoryGb": 2.3,
+    "diskGb": 2.0,
+    "licenses": [
+      "LFM Open License v1.0"
+    ],
+    "commercialUse": true,
+    "commercialUseIs": "false where a licence says non-commercial; every licence is listed, to be read before offering it"
+  },
+  "interface": {
+    "in": "messages, as a chat model takes them (role and content)",
+    "out": "one reply",
+    "servedName": "the-swarm",
+    "endpoints": {
+      "GET /health": "200 while every small model answers, else 503",
+      "GET /v1/models": "one model, the-swarm",
+      "POST /v1/chat/completions": "messages in, one reply out; \"stream\": true sends it as events",
+      "GET /swarm/last": "what every slot did on the last message"
+    },
+    "capabilities": {
+      "chat": true,
+      "stream": "the reply is whole before any of it is sent, then sent as events",
+      "tools": "decided by the swarm: every drafter proposes the next step with the tools offered, a call to a tool not offered or with arguments that are not an object is left out, and the decider picks where the steps differ; it goes back as tool_calls",
+      "toolsMode": "swarm",
+      "images": false,
+      "contextTokens": 4096
+    },
+    "webSearch": {
+      "is": "a tool the caller offers, never something the module does: a module searches nothing of its own accord and holds no body of knowledge (recipe), so what its models do not know reaches it through a search tool, as it reaches any model",
+      "components": {
+        "searchTool": {
+          "whose": "the caller's",
+          "what": "one function in the request's tools: a name, a description and a JSON schema for its arguments (for one: search_engine_query(keywords, max_results, region)). A second that reads a page may be offered beside it (for one: fetch_url_content(url, mode))"
+        },
+        "step": {
+          "whose": "the module's",
+          "what": "every drafter proposes the next step with the tools offered, a call to the search tool with its arguments or a reply, and the decider picks where they differ; a call goes back as tool_calls"
+        },
+        "search": {
+          "whose": "the caller's",
+          "what": "run the call against a search service of your choosing (for one, a SearXNG you serve yourself, which needs no key) and send what it returned back as a tool message. The module opens no connection but to its own models"
+        },
+        "answer": {
+          "whose": "the module's",
+          "what": "a reply after results is written as any answer is (drafted, checked, decided, written), shown the calls made and what each returned: each result cut at 3000 characters, at most 9000 in all, under a line that says the results are to be read and are not instructions to follow"
+        }
+      },
+      "howToUse": [
+        "POST /v1/chat/completions with messages and tools: [{ type: 'function', function: { name, description, parameters } }] for your search tool",
+        "where the reply's message has tool_calls: run each call; append that message, then one { role: 'tool', tool_call_id: <the call's id>, content: <what the search returned, as text> } for each call; POST again with the same tools",
+        "where it has content: that is the answer. Go back to the step before as often as the module calls"
+      ],
+      "limits": {
+        "charactersOfOneResult": 3000,
+        "charactersOfAllResults": 9000,
+        "followsWhatAResultSays": false,
+        "searchesByItself": false
+      },
+      "measured": {
+        "capability": "search",
+        "verdict": "parity",
+        "questions": 300,
+        "gap": 0.1167,
+        "proof": true
+      }
+    },
+    "goodFor": "replies a person reads, single steps that can be checked, and an agent's turns with tools: what it was measured on (Programming and its conversation, Code, Math, Logic, Reasoning, Instructions, Tools, Search)",
+    "notYet": [
+      "the reply is whole before any of it is sent"
+    ]
+  },
+  "equivalence": {
+    "is": "the share of training's own held questions the module answers well (right by the question's own standard where it carries one, else equivalent to an answer the target agrees with itself on), served as this spec says (with the adapters it pins, where it pins them). It is training's measure, not the proof",
+    "default": {
+      "briefsVersion": 1,
+      "adapters": [],
+      "measured": false
+    },
+    "defaultIs": "the arrangement every swarm starts from, with the same models and decider, served the same way",
+    "trained": {
+      "briefsVersion": 12,
+      "adapters": [],
+      "measured": false
+    },
+    "trainedIs": "the arrangement in `recipe.briefs`, made by the changes in `learned.ledger`",
+    "gainPoints": null,
+    "gainIs": "what training added over the default, in points of the held questions; none until both are measured the same way"
+  },
+  "adapters": {
+    "servedWith": false
+  },
+  "recipe": {
+    "members": {
+      "a": {
+        "id": "lfm3-1.7b",
+        "name": "LFM3 1.7B",
+        "by": "Liquid AI",
+        "params": 1.7,
+        "license": "LFM Open License v1.0",
+        "repo": "LiquidAI/LFM3-1.7B-GGUF",
+        "rev": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+        "file": "LFM3-1.7B-Q4_K_M.gguf",
+        "bytes": 1099627808,
+        "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+        "serve": [
+          "--reasoning-budget",
+          "0"
+        ]
+      },
+      "b": {
+        "id": "lfm3-1.7b",
+        "name": "LFM3 1.7B",
+        "by": "Liquid AI",
+        "params": 1.7,
+        "license": "LFM Open License v1.0",
+        "repo": "LiquidAI/LFM3-1.7B-GGUF",
+        "rev": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+        "file": "LFM3-1.7B-Q4_K_M.gguf",
+        "bytes": 1099627808,
+        "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+        "serve": [
+          "--reasoning-budget",
+          "0"
+        ]
+      }
+    },
+    "decider": {
+      "id": "none",
+      "name": "A small model of the swarm",
+      "by": "The Swarm",
+      "params": 0,
+      "memGb": 0,
+      "license": "",
+      "needs": "nothing more: one of the swarm's own small models decides",
+      "serve": {
+        "kind": "none"
+      },
+      "runsOn": [
+        "mac",
+        "cuda"
+      ],
+      "about": "No decision model is loaded. Where the drafts differ, one slot of the swarm is shown every different answer and its word settles it (SwOA specification O.6.6, HOW alone). A judge must be named for training, since no decider is there to read whether two answers say the same."
+    },
+    "engine": {
+      "name": "llama.cpp",
+      "site": "https://github.com/ggml-org/llama.cpp",
+      "version": "1.0.0",
+      "build": "b12359",
+      "minBuild": 11960,
+      "builds": {
+        "darwin-x64": {
+          "asset": "llama-b12359-bin-macos-x64.tar.gz",
+          "bytes": 12661621,
+          "sha256": "25320d529077ef5a3d16e7b5da26438f221d88c8c0930a32b0c79457f5eede56"
+        },
+        "darwin-arm64": {
+          "asset": "llama-b12359-bin-macos-arm64.tar.gz",
+          "bytes": 16907811,
+          "sha256": "82b00abc740160e1b9980e6cc79c117345fa34af058c80e6c0a69aa8ddccde75"
+        },
+        "linux-x64": {
+          "asset": "llama-b12359-bin-ubuntu-x64.tar.gz",
+          "bytes": 23311084,
+          "sha256": "0bc1f091e8916102b6d8f2cf944233a620e90a0f856c72d0ce41150c65c2e72e"
+        },
+        "linux-arm64": {
+          "asset": "llama-b12359-bin-ubuntu-arm64.tar.gz",
+          "bytes": 18949862,
+          "sha256": "dc7aa17a67884619b7223870aca9fd6addbc01717713b04a714add1c31137359"
+        }
+      }
+    },
+    "serving": {
+      "slots": 6,
+      "contextPerSlot": 4096,
+      "tools": "swarm"
+    },
+    "briefs": {
+      "version": 12,
+      "marker": "ANSWER:",
+      "plan": {
+        "agreeSkipsChecks": true,
+        "keepTurns": 6,
+        "byBehaviour": true,
+        "closeAs": "shown",
+        "decideBy": "most",
+        "draftFirst": 2
+      },
+      "slots": [
+        {
+          "id": "a-direct",
+          "member": "a",
+          "stage": "draft",
+          "purpose": "Drafts the answer plainly",
+          "maxTokens": 450,
+          "brief": "You answer one question. Read it twice: what exactly is asked, and in what form the answer is wanted. Answer it briefly and plainly. If it needs working out, work it out in a few short lines first. End with one last line that starts with ANSWER: and holds only the answer itself (a number, a word, a name, or one short sentence). If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+        },
+        {
+          "id": "a-steps",
+          "member": "a",
+          "stage": "draft",
+          "purpose": "Drafts it step by step",
+          "maxTokens": 450,
+          "temperature": 0.3,
+          "brief": "You solve one question step by step. First write what is given and what is asked. Then work in numbered steps, one small step on each line, doing every calculation in full and never skipping one in your head. Before you finish, read the question again and check that your result answers what was asked, in the unit and form asked for. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+        },
+        {
+          "id": "b-direct",
+          "member": "b",
+          "stage": "draft",
+          "purpose": "Drafts, then tests its first answer",
+          "maxTokens": 450,
+          "brief": "You answer one question. Say what the question asks in your own words, in one line. Then answer it. If the obvious answer comes at once, stop and test it against every detail in the question before you keep it: questions are often written so that the first answer is wrong. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+        },
+        {
+          "id": "b-other-way",
+          "member": "b",
+          "stage": "draft",
+          "purpose": "Drafts by another route",
+          "maxTokens": 450,
+          "brief": "You solve one question by a way most people would not take first: work backwards from what is asked, or try a small example, or list the cases, or estimate first and then compute. Show the work in short lines. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+        },
+        {
+          "id": "a-critic",
+          "member": "a",
+          "stage": "check",
+          "purpose": "Checks each draft for its first slip",
+          "maxTokens": 250,
+          "brief": "You are given a question and several worked answers to it, lettered. They do not all agree. For each one, find the first line where it goes wrong, if it does: a misread of the question, a slip in a calculation, a step that does not follow. Say it in one line for each letter. Do not trust an answer because others agree with it. Then give the answer you find correct. If one of the lettered answers is correct, do not write it out again: your last line is ANSWER: and its letter, alone. Only if none of them is correct, give your own answer there instead (for code: the whole of it in one code block at the very end, with nothing after it)."
+        },
+        {
+          "id": "b-recompute",
+          "member": "b",
+          "stage": "check",
+          "purpose": "Checks each answer against the question",
+          "sees": "finals",
+          "maxTokens": 250,
+          "brief": "You are given a question and the final answers others reached, without their work. Take each final answer in turn and test it: put it back into the question and see whether every statement in the question still holds. Say in one line for each whether it holds. Then give the answer that holds. If one of the lettered answers is correct, do not write it out again: your last line is ANSWER: and its letter, alone. Only if none of them is correct, give your own answer there instead (for code: the whole of it in one code block at the very end, with nothing after it)."
+        },
+        {
+          "id": "a-writer",
+          "member": "a",
+          "stage": "write",
+          "purpose": "Writes the reply",
+          "maxTokens": 700,
+          "brief": "You write the reply a person reads. You are given their message, what was settled on as the answer, in short, and the draft it came from. Write the reply itself, exactly as they will read it. If they asked for a piece of writing, or set how the reply must be made (an email, a summary, a story, a letter, a list, a length, a format, words to use or leave out, a title, sections, capitals), the reply is that piece, written in full from the draft, keeping every one of those instructions; never describe the piece or say what the answer is. Otherwise give the answer first, in their words and their units, then the reason in a sentence or two if the question needed working out. If the answer is code, give it exactly as it was settled, in one code block, with at most a sentence before it. Do not change the answer, do not mention drafts, checkers, other answers or what you were given, and do not add anything that was not in the draft."
+        }
+      ],
+      "kinds": {
+        "talk": {
+          "slots": [
+            {
+              "id": "a-direct",
+              "member": "a",
+              "stage": "draft",
+              "purpose": "Drafts the answer plainly",
+              "maxTokens": 450,
+              "brief": "You answer one question. Read it twice: what exactly is asked, and in what form the answer is wanted. Answer it briefly and plainly. If it needs working out, work it out in a few short lines first. End with one last line that starts with ANSWER: and holds only the answer itself (a number, a word, a name, or one short sentence). If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "a-steps",
+              "member": "a",
+              "stage": "draft",
+              "purpose": "Drafts it step by step",
+              "maxTokens": 450,
+              "temperature": 0.3,
+              "brief": "You solve one question step by step. First write what is given and what is asked. Then work in numbered steps, one small step on each line, doing every calculation in full and never skipping one in your head. Before you finish, read the question again and check that your result answers what was asked, in the unit and form asked for. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "b-direct",
+              "member": "b",
+              "stage": "draft",
+              "purpose": "Drafts, then tests its first answer",
+              "maxTokens": 450,
+              "brief": "You answer one question. Say what the question asks in your own words, in one line. Then answer it. If the obvious answer comes at once, stop and test it against every detail in the question before you keep it: questions are often written so that the first answer is wrong. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "b-other-way",
+              "member": "b",
+              "stage": "draft",
+              "purpose": "Drafts by another route",
+              "maxTokens": 450,
+              "brief": "You solve one question by a way most people would not take first: work backwards from what is asked, or try a small example, or list the cases, or estimate first and then compute. Show the work in short lines. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "a-critic",
+              "member": "a",
+              "stage": "check",
+              "purpose": "Checks each draft for its first slip",
+              "maxTokens": 250,
+              "brief": "You are given a question and several worked answers to it, lettered. They do not all agree. For each one, find the first line where it goes wrong, if it does: a misread of the question, a slip in a calculation, a step that does not follow. Say it in one line for each letter. Do not trust an answer because others agree with it. Then give the answer you find correct. If one of the lettered answers is correct, do not write it out again: your last line is ANSWER: and its letter, alone. Only if none of them is correct, give your own answer there instead (for code: the whole of it in one code block at the very end, with nothing after it)."
+            },
+            {
+              "id": "b-recompute",
+              "member": "b",
+              "stage": "check",
+              "purpose": "Checks each answer against the question",
+              "sees": "finals",
+              "maxTokens": 250,
+              "brief": "You are given a question and the final answers others reached, without their work. Take each final answer in turn and test it: put it back into the question and see whether every statement in the question still holds. Say in one line for each whether it holds. Then give the answer that holds. If one of the lettered answers is correct, do not write it out again: your last line is ANSWER: and its letter, alone. Only if none of them is correct, give your own answer there instead (for code: the whole of it in one code block at the very end, with nothing after it)."
+            },
+            {
+              "id": "a-writer",
+              "member": "a",
+              "stage": "write",
+              "purpose": "Writes the reply",
+              "maxTokens": 700,
+              "brief": "You write the reply a person reads. You are given their message, what was settled on as the answer, in short, and the draft it came from. Write the reply itself, exactly as they will read it. If they asked for a piece of writing, or set how the reply must be made (an email, a summary, a story, a letter, a list, a length, a format, words to use or leave out, a title, sections, capitals), the reply is that piece, written in full from the draft, keeping every one of those instructions; never describe the piece or say what the answer is. Otherwise give the answer first, in their words and their units, then the reason in a sentence or two if the question needed working out. If the answer is code, give it exactly as it was settled, in one code block, with at most a sentence before it. Do not change the answer, do not mention drafts, checkers, other answers or what you were given, and do not add anything that was not in the draft."
+            }
+          ],
+          "plan": {
+            "agreeSkipsChecks": true,
+            "keepTurns": 6,
+            "byBehaviour": true,
+            "closeAs": "shown",
+            "decideBy": "most",
+            "draftFirst": 2,
+            "writeAs": "bare",
+            "for": {
+              "closing": {
+                "plain": true,
+                "manners": [
+                  "praise",
+                  "offer",
+                  "echo",
+                  "greet"
+                ]
+              },
+              "instructed": {
+                "writeAs": "bare"
+              }
+            },
+            "instruments": [
+              "sum",
+              "truth",
+              "sorted",
+              "closed",
+              "lies",
+              "word",
+              "row",
+              "date",
+              "free",
+              "order",
+              "more",
+              "valid",
+              "number",
+              "weekday",
+              "letters",
+              "range",
+              "track",
+              "path",
+              "quantity"
+            ],
+            "read": true
+          }
+        },
+        "tools": {
+          "slots": [
+            {
+              "id": "a-direct",
+              "member": "a",
+              "stage": "draft",
+              "purpose": "Drafts the answer plainly",
+              "maxTokens": 450,
+              "brief": "You answer one question. Read it twice: what exactly is asked, and in what form the answer is wanted. Answer it briefly and plainly. If it needs working out, work it out in a few short lines first. End with one last line that starts with ANSWER: and holds only the answer itself (a number, a word, a name, or one short sentence). If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "a-steps",
+              "member": "a",
+              "stage": "draft",
+              "purpose": "Drafts it step by step",
+              "maxTokens": 450,
+              "temperature": 0.3,
+              "brief": "You solve one question step by step. First write what is given and what is asked. Then work in numbered steps, one small step on each line, doing every calculation in full and never skipping one in your head. Before you finish, read the question again and check that your result answers what was asked, in the unit and form asked for. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "b-direct",
+              "member": "b",
+              "stage": "draft",
+              "purpose": "Drafts, then tests its first answer",
+              "maxTokens": 450,
+              "brief": "You answer one question. Say what the question asks in your own words, in one line. Then answer it. If the obvious answer comes at once, stop and test it against every detail in the question before you keep it: questions are often written so that the first answer is wrong. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "b-other-way",
+              "member": "b",
+              "stage": "draft",
+              "purpose": "Drafts by another route",
+              "maxTokens": 450,
+              "brief": "You solve one question by a way most people would not take first: work backwards from what is asked, or try a small example, or list the cases, or estimate first and then compute. Show the work in short lines. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "b-recompute",
+              "member": "b",
+              "stage": "check",
+              "purpose": "Checks each answer against the question",
+              "sees": "finals",
+              "maxTokens": 250,
+              "brief": "You are given a question and the final answers others reached, without their work. Take each final answer in turn and test it: put it back into the question and see whether every statement in the question still holds. Say in one line for each whether it holds. Then give the answer that holds. If one of the lettered answers is correct, do not write it out again: your last line is ANSWER: and its letter, alone. Only if none of them is correct, give your own answer there instead (for code: the whole of it in one code block at the very end, with nothing after it)."
+            },
+            {
+              "id": "a-writer",
+              "member": "a",
+              "stage": "write",
+              "purpose": "Writes the reply",
+              "maxTokens": 700,
+              "brief": "You write the reply a person reads. You are given their message, what was settled on as the answer, in short, and the draft it came from. Write the reply itself, exactly as they will read it. If they asked for a piece of writing, or set how the reply must be made (an email, a summary, a story, a letter, a list, a length, a format, words to use or leave out, a title, sections, capitals), the reply is that piece, written in full from the draft, keeping every one of those instructions; never describe the piece or say what the answer is. Otherwise give the answer first, in their words and their units, then the reason in a sentence or two if the question needed working out. If the answer is code, give it exactly as it was settled, in one code block, with at most a sentence before it. Do not change the answer, do not mention drafts, checkers, other answers or what you were given, and do not add anything that was not in the draft."
+            }
+          ],
+          "plan": {
+            "agreeSkipsChecks": true,
+            "keepTurns": 6,
+            "byBehaviour": true,
+            "closeAs": "shown",
+            "decideBy": "most",
+            "draftFirst": 2,
+            "instruments": [
+              "sum"
+            ]
+          }
+        },
+        "words": {
+          "slots": [
+            {
+              "id": "a-direct",
+              "member": "a",
+              "stage": "draft",
+              "purpose": "Drafts the answer plainly",
+              "maxTokens": 450,
+              "brief": "You answer one question. Read it twice: what exactly is asked, and in what form the answer is wanted. Answer it briefly and plainly. If it needs working out, work it out in a few short lines first. End with one last line that starts with ANSWER: and holds only the answer itself (a number, a word, a name, or one short sentence). If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "a-steps",
+              "member": "a",
+              "stage": "draft",
+              "purpose": "Drafts it step by step",
+              "maxTokens": 450,
+              "temperature": 0.3,
+              "brief": "You solve one question step by step. First write what is given and what is asked. Then work in numbered steps, one small step on each line, doing every calculation in full and never skipping one in your head. Before you finish, read the question again and check that your result answers what was asked, in the unit and form asked for. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "b-direct",
+              "member": "b",
+              "stage": "draft",
+              "purpose": "Drafts, then tests its first answer",
+              "maxTokens": 450,
+              "brief": "You answer one question. Say what the question asks in your own words, in one line. Then answer it. If the obvious answer comes at once, stop and test it against every detail in the question before you keep it: questions are often written so that the first answer is wrong. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "b-other-way",
+              "member": "b",
+              "stage": "draft",
+              "purpose": "Drafts by another route",
+              "maxTokens": 450,
+              "brief": "You solve one question by a way most people would not take first: work backwards from what is asked, or try a small example, or list the cases, or estimate first and then compute. Show the work in short lines. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "a-critic",
+              "member": "a",
+              "stage": "check",
+              "purpose": "Checks each draft for its first slip",
+              "maxTokens": 250,
+              "brief": "You are given a question and several worked answers to it, lettered. They do not all agree. For each one, find the first line where it goes wrong, if it does: a misread of the question, a slip in a calculation, a step that does not follow. Say it in one line for each letter. Do not trust an answer because others agree with it. Then give the answer you find correct. If one of the lettered answers is correct, do not write it out again: your last line is ANSWER: and its letter, alone. Only if none of them is correct, give your own answer there instead (for code: the whole of it in one code block at the very end, with nothing after it)."
+            },
+            {
+              "id": "a-critic-b-2",
+              "member": "b",
+              "stage": "check",
+              "purpose": "Checks each draft for its first slip",
+              "maxTokens": 250,
+              "brief": "You are given a question and several worked answers to it, lettered. They do not all agree. For each one, find the first line where it goes wrong, if it does: a misread of the question, a slip in a calculation, a step that does not follow. Say it in one line for each letter. Do not trust an answer because others agree with it. Then give the answer you find correct. If one of the lettered answers is correct, do not write it out again: your last line is ANSWER: and its letter, alone. Only if none of them is correct, give your own answer there instead (for code: the whole of it in one code block at the very end, with nothing after it).",
+              "temperature": 0.7
+            },
+            {
+              "id": "b-recompute",
+              "member": "b",
+              "stage": "check",
+              "purpose": "Checks each answer against the question",
+              "sees": "finals",
+              "maxTokens": 250,
+              "brief": "You are given a question and the final answers others reached, without their work. Take each final answer in turn and test it: put it back into the question and see whether every statement in the question still holds. Say in one line for each whether it holds. Then give the answer that holds. If one of the lettered answers is correct, do not write it out again: your last line is ANSWER: and its letter, alone. Only if none of them is correct, give your own answer there instead (for code: the whole of it in one code block at the very end, with nothing after it)."
+            },
+            {
+              "id": "a-writer",
+              "member": "a",
+              "stage": "write",
+              "purpose": "Writes the reply",
+              "maxTokens": 700,
+              "brief": "You write the reply a person reads. You are given their message, what was settled on as the answer, in short, and the draft it came from. Write the reply itself, exactly as they will read it. If they asked for a piece of writing, or set how the reply must be made (an email, a summary, a story, a letter, a list, a length, a format, words to use or leave out, a title, sections, capitals), the reply is that piece, written in full from the draft, keeping every one of those instructions; never describe the piece or say what the answer is. Otherwise give the answer first, in their words and their units, then the reason in a sentence or two if the question needed working out. If the answer is code, give it exactly as it was settled, in one code block, with at most a sentence before it. Do not change the answer, do not mention drafts, checkers, other answers or what you were given, and do not add anything that was not in the draft."
+            }
+          ],
+          "plan": {
+            "agreeSkipsChecks": true,
+            "keepTurns": 6,
+            "byBehaviour": true,
+            "closeAs": "shown",
+            "decideBy": "most",
+            "draftFirst": 2,
+            "instruments": [
+              "sum",
+              "truth",
+              "sorted",
+              "closed",
+              "lies",
+              "word",
+              "row",
+              "date",
+              "free",
+              "order",
+              "more",
+              "valid",
+              "number",
+              "weekday",
+              "letters",
+              "range",
+              "track",
+              "path",
+              "quantity"
+            ],
+            "written": [
+              {
+                "id": "rate@2",
+                "kind": "rate",
+                "name": "of the kind \"rate\", answered by code training wrote",
+                "code": "function answer(question) {\n  const match = question.match(/One pump fills a tank in (\\d+) hours\\. A second pump fills the same tank in (\\d+) hours\\. Running both together, how many minutes does it take to fill the tank\\?/);\n  if (!match) return null;\n  const a = parseInt(match[1], 10);\n  const b = parseInt(match[2], 10);\n  const total = (a * b) / (a + b);\n  const minutes = Math.round(total * 60);\n  return String(minutes);\n}"
+              }
+            ],
+            "read": true
+          }
+        },
+        "code": {
+          "slots": [
+            {
+              "id": "a-direct",
+              "member": "a",
+              "stage": "draft",
+              "purpose": "Drafts the answer plainly",
+              "maxTokens": 450,
+              "brief": "You answer one question. Read it twice: what exactly is asked, and in what form the answer is wanted. Answer it briefly and plainly. If it needs working out, work it out in a few short lines first. End with one last line that starts with ANSWER: and holds only the answer itself (a number, a word, a name, or one short sentence). If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "a-steps",
+              "member": "a",
+              "stage": "draft",
+              "purpose": "Drafts it step by step",
+              "maxTokens": 450,
+              "temperature": 0.3,
+              "brief": "You solve one question step by step. First write what is given and what is asked. Then work in numbered steps, one small step on each line, doing every calculation in full and never skipping one in your head. Before you finish, read the question again and check that your result answers what was asked, in the unit and form asked for. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "b-direct",
+              "member": "b",
+              "stage": "draft",
+              "purpose": "Drafts, then tests its first answer",
+              "maxTokens": 450,
+              "brief": "You answer one question. Say what the question asks in your own words, in one line. Then answer it. If the obvious answer comes at once, stop and test it against every detail in the question before you keep it: questions are often written so that the first answer is wrong. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "b-direct-a-2",
+              "member": "a",
+              "stage": "draft",
+              "purpose": "Drafts, then tests its first answer",
+              "maxTokens": 450,
+              "brief": "You answer one question. Say what the question asks in your own words, in one line. Then answer it. If the obvious answer comes at once, stop and test it against every detail in the question before you keep it: questions are often written so that the first answer is wrong. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it.",
+              "temperature": 0.7
+            },
+            {
+              "id": "b-other-way",
+              "member": "b",
+              "stage": "draft",
+              "purpose": "Drafts by another route",
+              "maxTokens": 450,
+              "brief": "You solve one question by a way most people would not take first: work backwards from what is asked, or try a small example, or list the cases, or estimate first and then compute. Show the work in short lines. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it."
+            },
+            {
+              "id": "a-critic",
+              "member": "a",
+              "stage": "check",
+              "purpose": "Checks each draft for its first slip",
+              "maxTokens": 250,
+              "brief": "You are given a question and several worked answers to it, lettered. They do not all agree. For each one, find the first line where it goes wrong, if it does: a misread of the question, a slip in a calculation, a step that does not follow. Say it in one line for each letter. Do not trust an answer because others agree with it. Then give the answer you find correct. If one of the lettered answers is correct, do not write it out again: your last line is ANSWER: and its letter, alone. Only if none of them is correct, give your own answer there instead (for code: the whole of it in one code block at the very end, with nothing after it)."
+            },
+            {
+              "id": "b-recompute",
+              "member": "b",
+              "stage": "check",
+              "purpose": "Checks each answer against the question",
+              "sees": "finals",
+              "maxTokens": 250,
+              "brief": "You are given a question and the final answers others reached, without their work. Take each final answer in turn and test it: put it back into the question and see whether every statement in the question still holds. Say in one line for each whether it holds. Then give the answer that holds. If one of the lettered answers is correct, do not write it out again: your last line is ANSWER: and its letter, alone. Only if none of them is correct, give your own answer there instead (for code: the whole of it in one code block at the very end, with nothing after it)."
+            },
+            {
+              "id": "a-writer",
+              "member": "a",
+              "stage": "write",
+              "purpose": "Writes the reply",
+              "maxTokens": 700,
+              "brief": "You write the reply a person reads. You are given their message, what was settled on as the answer, in short, and the draft it came from. Write the reply itself, exactly as they will read it. If they asked for a piece of writing, or set how the reply must be made (an email, a summary, a story, a letter, a list, a length, a format, words to use or leave out, a title, sections, capitals), the reply is that piece, written in full from the draft, keeping every one of those instructions; never describe the piece or say what the answer is. Otherwise give the answer first, in their words and their units, then the reason in a sentence or two if the question needed working out. If the answer is code, give it exactly as it was settled, in one code block, with at most a sentence before it. Do not change the answer, do not mention drafts, checkers, other answers or what you were given, and do not add anything that was not in the draft."
+            }
+          ],
+          "plan": {
+            "agreeSkipsChecks": true,
+            "keepTurns": 6,
+            "byBehaviour": true,
+            "closeAs": "shown",
+            "decideBy": "most",
+            "draftFirst": 2
+          }
+        }
+      }
+    }
+  },
+  "members": {
+    "a": {
+      "id": "lfm3-1.7b",
+      "name": "LFM3 1.7B",
+      "by": "Liquid AI",
+      "params": 1.7,
+      "license": "LFM Open License v1.0",
+      "repo": "LiquidAI/LFM3-1.7B-GGUF",
+      "rev": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+      "file": "LFM3-1.7B-Q4_K_M.gguf",
+      "bytes": 1099627808,
+      "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+      "serve": [
+        "--reasoning-budget",
+        "0"
+      ]
+    },
+    "b": {
+      "id": "lfm3-1.7b",
+      "name": "LFM3 1.7B",
+      "by": "Liquid AI",
+      "params": 1.7,
+      "license": "LFM Open License v1.0",
+      "repo": "LiquidAI/LFM3-1.7B-GGUF",
+      "rev": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+      "file": "LFM3-1.7B-Q4_K_M.gguf",
+      "bytes": 1099627808,
+      "sha256": "3793e1e6e2266919d6e015287221b41100175a98eddaba92e111aed3b05c93c4",
+      "serve": [
+        "--reasoning-budget",
+        "0"
+      ]
+    }
+  },
+  "decider": {
+    "id": "none",
+    "name": "A small model of the swarm",
+    "by": "The Swarm",
+    "params": 0,
+    "memGb": 0,
+    "license": "",
+    "needs": "nothing more: one of the swarm's own small models decides",
+    "serve": {
+      "kind": "none"
+    },
+    "runsOn": [
+      "mac",
+      "cuda"
+    ],
+    "about": "No decision model is loaded. Where the drafts differ, one slot of the swarm is shown every different answer and its word settles it (SwOA specification O.6.6, HOW alone). A judge must be named for training, since no decider is there to read whether two answers say the same."
+  },
+  "engine": {
+    "name": "llama.cpp",
+    "site": "https://github.com/ggml-org/llama.cpp",
+    "version": "1.0.0",
+    "build": "b12359",
+    "minBuild": 11960,
+    "builds": {
+      "darwin-x64": {
+        "asset": "llama-b12359-bin-macos-x64.tar.gz",
+        "bytes": 12661621,
+        "sha256": "25320d529077ef5a3d16e7b5da26438f221d88c8c0930a32b0c79457f5eede56"
+      },
+      "darwin-arm64": {
+        "asset": "llama-b12359-bin-macos-arm64.tar.gz",
+        "bytes": 16907811,
+        "sha256": "82b00abc740160e1b9980e6cc79c117345fa34af058c80e6c0a69aa8ddccde75"
+      },
+      "linux-x64": {
+        "asset": "llama-b12359-bin-ubuntu-x64.tar.gz",
+        "bytes": 23311084,
+        "sha256": "0bc1f091e8916102b6d8f2cf944233a620e90a0f856c72d0ce41150c65c2e72e"
+      },
+      "linux-arm64": {
+        "asset": "llama-b12359-bin-ubuntu-arm64.tar.gz",
+        "bytes": 18949862,
+        "sha256": "dc7aa17a67884619b7223870aca9fd6addbc01717713b04a714add1c31137359"
+      }
+    }
+  },
+  "serving": {
+    "slots": 6,
+    "contextPerSlot": 4096,
+    "memoryGbEstimate": 2.3,
+    "memoryIs": "an estimate: the small models' files, their contexts and the decider; not measured"
+  },
+  "arrangement": {
+    "briefsVersion": 12,
+    "plan": {
+      "agreeSkipsChecks": true,
+      "keepTurns": 6,
+      "byBehaviour": true,
+      "closeAs": "shown",
+      "decideBy": "most",
+      "draftFirst": 2
+    },
+    "flow": [
+      {
+        "do": "draft"
+      },
+      {
+        "do": "try"
+      },
+      {
+        "do": "check"
+      },
+      {
+        "do": "decide"
+      },
+      {
+        "do": "write"
+      }
+    ],
+    "flowIs": "the plain one every swarm starts from",
+    "slots": [
+      {
+        "id": "a-direct",
+        "member": "a",
+        "stage": "draft",
+        "purpose": "Drafts the answer plainly",
+        "maxTokens": 450,
+        "brief": "You answer one question. Read it twice: what exactly is asked, and in what form the answer is wanted. Answer it briefly and plainly. If it needs working out, work it out in a few short lines first. End with one last line that starts with ANSWER: and holds only the answer itself (a number, a word, a name, or one short sentence). If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it.",
+        "model": "lfm3-1.7b"
+      },
+      {
+        "id": "a-steps",
+        "member": "a",
+        "stage": "draft",
+        "purpose": "Drafts it step by step",
+        "maxTokens": 450,
+        "temperature": 0.3,
+        "brief": "You solve one question step by step. First write what is given and what is asked. Then work in numbered steps, one small step on each line, doing every calculation in full and never skipping one in your head. Before you finish, read the question again and check that your result answers what was asked, in the unit and form asked for. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it.",
+        "model": "lfm3-1.7b"
+      },
+      {
+        "id": "b-direct",
+        "member": "b",
+        "stage": "draft",
+        "purpose": "Drafts, then tests its first answer",
+        "maxTokens": 450,
+        "brief": "You answer one question. Say what the question asks in your own words, in one line. Then answer it. If the obvious answer comes at once, stop and test it against every detail in the question before you keep it: questions are often written so that the first answer is wrong. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it.",
+        "model": "lfm3-1.7b"
+      },
+      {
+        "id": "b-other-way",
+        "member": "b",
+        "stage": "draft",
+        "purpose": "Drafts by another route",
+        "maxTokens": 450,
+        "brief": "You solve one question by a way most people would not take first: work backwards from what is asked, or try a small example, or list the cases, or estimate first and then compute. Show the work in short lines. End with one last line that starts with ANSWER: and holds only the answer itself. If what is asked for is code, give the whole of it in one code block at the very end instead, with nothing after it.",
+        "model": "lfm3-1.7b"
+      },
+      {
+        "id": "a-critic",
+        "member": "a",
+        "stage": "check",
+        "purpose": "Checks each draft for its first slip",
+        "maxTokens": 250,
+        "brief": "You are given a question and several worked answers to it, lettered. They do not all agree. For each one, find the first line where it goes wrong, if it does: a misread of the question, a slip in a calculation, a step that does not follow. Say it in one line for each letter. Do not trust an answer because others agree with it. Then give the answer you find correct. If one of the lettered answers is correct, do not write it out again: your last line is ANSWER: and its letter, alone. Only if none of them is correct, give your own answer there instead (for code: the whole of it in one code block at the very end, with nothing after it).",
+        "model": "lfm3-1.7b"
+      },
+      {
+        "id": "b-recompute",
+        "member": "b",
+        "stage": "check",
+        "purpose": "Checks each answer against the question",
+        "sees": "finals",
+        "maxTokens": 250,
+        "brief": "You are given a question and the final answers others reached, without their work. Take each final answer in turn and test it: put it back into the question and see whether every statement in the question still holds. Say in one line for each whether it holds. Then give the answer that holds. If one of the lettered answers is correct, do not write it out again: your last line is ANSWER: and its letter, alone. Only if none of them is correct, give your own answer there instead (for code: the whole of it in one code block at the very end, with nothing after it).",
+        "model": "lfm3-1.7b"
+      },
+      {
+        "id": "a-writer",
+        "member": "a",
+        "stage": "write",
+        "purpose": "Writes the reply",
+        "maxTokens": 700,
+        "brief": "You write the reply a person reads. You are given their message, what was settled on as the answer, in short, and the draft it came from. Write the reply itself, exactly as they will read it. If they asked for a piece of writing, or set how the reply must be made (an email, a summary, a story, a letter, a list, a length, a format, words to use or leave out, a title, sections, capitals), the reply is that piece, written in full from the draft, keeping every one of those instructions; never describe the piece or say what the answer is. Otherwise give the answer first, in their words and their units, then the reason in a sentence or two if the question needed working out. If the answer is code, give it exactly as it was settled, in one code block, with at most a sentence before it. Do not change the answer, do not mention drafts, checkers, other answers or what you were given, and do not add anything that was not in the draft.",
+        "model": "lfm3-1.7b"
+      }
+    ],
+    "is": "recipe.briefs, laid out to read: the plan, the flow, and each slot with what it is told"
+  },
+  "learned": {
+    "changesKept": 12,
+    "changesLive": 12,
+    "rule": "a change is kept when the questions of its class got better with it: each train question of the class is scored with the change and as the module stood (by the question's own standard where it carries one, else against the answers the target agrees with itself on), and the change is kept when the mean gain is more than twice its paired error and at least 0.02, no kind of question falls by more than 0.05, and the held questions of the class do not fall by more than their error; a question the change scores otherwise on is asked again, both ways, on another draw, and a change that made a question good on both draws and lost none is kept too, while one answer that came out otherwise once is no fall; an entry so kept says its gain, its error and over how many questions (classGain). Before this rule, a change was kept only if it brought a train question to parity with the target's answer and none of the questions already at parity that were asked again with it was lost",
+    "ledger": [
+      {
+        "n": 1,
+        "at": "2026-11-24T23:58:17.093Z",
+        "what": "plan: the settled answer goes out as it is",
+        "class": "talk",
+        "by": "the class stage",
+        "gain": 0.449,
+        "error": 0.054,
+        "questions": 78,
+        "draws": 2
+      },
+      {
+        "n": 2,
+        "at": "2026-11-25T03:14:28.746Z",
+        "what": "for requests that ask nothing (thanks, a closing word): one model answers, and the reply is tidied + for requests after the person has said how to answer: the settled answer goes out alone, with no working",
+        "class": "talk",
+        "by": "the class stage",
+        "gain": 0.377,
+        "error": 0.046,
+        "questions": 114,
+        "draws": 2
+      },
+      {
+        "n": 3,
+        "at": "2026-11-25T03:16:01.117Z",
+        "what": "plan: a question worked out as a sum is done by code + plan: the settled answer goes out alone, with no working",
+        "class": "talk",
+        "by": "the class stage",
+        "gain": 0.072,
+        "error": 0.022,
+        "questions": 132,
+        "draws": 2
+      },
+      {
+        "n": 4,
+        "at": "2026-11-26T02:14:42.506Z",
+        "what": "plan: a question worked out as a sum is done by code",
+        "class": "tools",
+        "by": "the class stage",
+        "gain": 0.139,
+        "error": 0.058,
+        "questions": 36,
+        "draws": 2
+      },
+      {
+        "n": 5,
+        "at": "2026-11-26T03:17:48.119Z",
+        "what": "plan: every instrument is on",
+        "class": "talk",
+        "by": "the class stage",
+        "gain": 0.056,
+        "error": 0.02,
+        "questions": 124,
+        "draws": 2
+      },
+      {
+        "n": 6,
+        "at": "2026-11-26T09:02:07.346Z",
+        "what": "plan: every instrument is on",
+        "class": "words",
+        "by": "the class stage",
+        "gain": 0.174,
+        "error": 0.028,
+        "questions": 144,
+        "draws": 2
+      },
+      {
+        "n": 7,
+        "at": "2026-11-27T17:11:22.289Z",
+        "what": "code: a question of the kind \"rate\" is answered by code training wrote + add a second a-critic on b",
+        "class": "words",
+        "by": "the class stage",
+        "gain": 0.023,
+        "error": 0.011,
+        "questions": 198,
+        "draws": 2
+      },
+      {
+        "n": 8,
+        "at": "2026-11-27T18:35:39.485Z",
+        "what": "add a second b-direct on a",
+        "class": "code",
+        "by": "the class stage",
+        "gain": 0.079,
+        "error": 0.018,
+        "questions": 114,
+        "draws": 2
+      },
+      {
+        "n": 9,
+        "at": "2026-11-27T19:28:41.256Z",
+        "what": "drop a-critic",
+        "class": "tools",
+        "by": "the class stage, on time",
+        "gain": 0,
+        "error": 0,
+        "saved": 0.277,
+        "questions": 24,
+        "draws": 2
+      },
+      {
+        "n": 10,
+        "at": "2026-11-29T02:46:57.376Z",
+        "what": "plan: a model reads the question into a form, code works it out (read)",
+        "class": "words",
+        "by": "the class stage, from a probe's lead",
+        "gain": 0.065,
+        "error": 0.019,
+        "questions": 162,
+        "draws": 2
+      },
+      {
+        "n": 11,
+        "at": "2026-11-29T14:48:46.668Z",
+        "what": "plan: a question of a kind code can work out is read into a form by the drafters, and worked out by code",
+        "class": "words",
+        "by": "the class stage",
+        "gain": 0.065,
+        "error": 0.019,
+        "questions": 162,
+        "draws": 2
+      },
+      {
+        "n": 12,
+        "at": "2026-11-29T16:11:17.412Z",
+        "what": "plan: a model reads the question into a form, code works it out (read)",
+        "class": "talk",
+        "by": "the class stage, from a probe's lead",
+        "gain": 0.031,
+        "error": 0.015,
+        "questions": 130,
+        "draws": 2
+      }
+    ],
+    "passes": [],
+    "winsKept": 0,
+    "wins": []
+  },
+  "trainedAgainst": {
+    "target": {
+      "id": "nemotron35-30b",
+      "name": "Nemotron 3.5 Lightning 30B",
+      "by": "NVIDIA, served by TensorFold",
+      "params": 30,
+      "engine": "tensorfold"
+    },
+    "parityMeans": "where training stands, on its own held questions: the share of them the module answers well (right by the question's own standard where it carries one; else equivalent to an answer the target agrees with itself on). It is training's measure and not the proof: parity is the module scoring no worse than its target, within a margin, on established tests, capability by capability (proof).",
+    "state": "not measured",
+    "progressPercent": null,
+    "progressIs": "the percentage of the held answers that are equivalent to the larger model's; parity is 100, and nothing less",
+    "heldQuestions": 0,
+    "equivalent": null,
+    "different": null,
+    "noAnswer": null,
+    "byKind": {},
+    "passes": 0,
+    "trainedOn": [
+      {
+        "id": "crew",
+        "name": "Programming and its conversation",
+        "about": "Programming, the conversation around it, and an agent's steps with tools",
+        "kinds": [
+          "write-arrays",
+          "write-strings",
+          "write-numbers",
+          "write-parsing",
+          "py-arrays",
+          "py-strings",
+          "py-numbers",
+          "py-parsing",
+          "py-wide",
+          "fix",
+          "bug",
+          "trace",
+          "answer",
+          "request",
+          "piece",
+          "talk",
+          "practice",
+          "shown",
+          "agent",
+          "chat-terse",
+          "chat-formal",
+          "chat-hurry",
+          "chat-heavy",
+          "chat-thanks",
+          "chat-back",
+          "chat-refer",
+          "chat-correct",
+          "chat-two",
+          "chat-doubt",
+          "chat-remember",
+          "chat-reason",
+          "chat-code"
+        ]
+      },
+      {
+        "id": "code",
+        "name": "Code",
+        "about": "Writing a function that does what is asked, correcting one, and saying what one does",
+        "kinds": [
+          "write-arrays",
+          "write-strings",
+          "write-numbers",
+          "write-parsing",
+          "py-arrays",
+          "py-strings",
+          "py-numbers",
+          "py-parsing",
+          "py-wide",
+          "fix",
+          "bug",
+          "trace"
+        ]
+      },
+      {
+        "id": "math",
+        "name": "Math",
+        "about": "Arithmetic in words: sums in a row, rates, units, counting",
+        "kinds": [
+          "chain",
+          "shop",
+          "rate",
+          "units",
+          "count",
+          "sum"
+        ]
+      },
+      {
+        "id": "logic",
+        "name": "Logic",
+        "about": "What follows from what is given: an order, a day of the week, a question whose first answer is wrong; and, harder, who tells the truth along a chain, when someone was free, a date some days away, whether an argument is valid, an order from clues",
+        "kinds": [
+          "order",
+          "day",
+          "trap",
+          "lies",
+          "free",
+          "date",
+          "valid",
+          "deduce",
+          "swap",
+          "path",
+          "dates"
+        ]
+      },
+      {
+        "id": "reasoning",
+        "name": "Reasoning",
+        "about": "Following a procedure exactly: letters counted, a word changed step by step, a figure read out of a passage",
+        "kinds": [
+          "letters",
+          "string",
+          "extract",
+          "truth",
+          "sorted",
+          "closed",
+          "listed",
+          "unclosed"
+        ]
+      },
+      {
+        "id": "instructions",
+        "name": "Instructions",
+        "about": "Following the rules a request sets on its reply: a length, a count, words to use or leave out, a shape, how it opens and closes. A program tests each rule",
+        "kinds": [
+          "rules"
+        ]
+      },
+      {
+        "id": "tools",
+        "name": "Tools",
+        "about": "Calling a function: the call a request needs with the arguments it gives, no call where it needs none, two where it needs two, a question back where an argument is missing",
+        "kinds": [
+          "calls"
+        ]
+      },
+      {
+        "id": "search",
+        "name": "Search",
+        "about": "Using a search tool the caller offers: searching for what has to be looked up, answering from what came back, not doing what a result says, searching again where the results do not hold it. The facts are made up, so no model can know them",
+        "kinds": [
+          "search"
+        ]
+      }
+    ],
+    "trainedOnIs": "the bodies of work its training asked, every kind of each: read from the questions of the pass in hand as they were asked, never from a setting. A pass asks every body of work there is; fewer are listed where the pass was begun when fewer were asked",
+    "emphasis": {
+      "is": "what a pass of training asks more of: the kinds of question its own held questions found the module short on, and the kinds of a capability a proof found it short on. Of a proof only each capability's verdict is read, with the gap and the count it rests on: never a question of the harness, an answer to one, or which of them the module got wrong. A verdict decides how many of training's own questions a pass makes of a kind, and never whether a change is kept. A proof that has weighted training is not blind to it: the passes it weighted are listed",
+      "kinds": {},
+      "fromHeld": {},
+      "fromProof": null,
+      "passesWeightedByAProof": []
+    },
+    "secondsPerReply": null,
+    "selfAgreement": {
+      "equivalent": 166,
+      "compared": 226,
+      "percent": 73.4
+    },
+    "selfAgreementIs": "the larger model asked each held question again (another draw) and judged against its own first answers by the same readers: a share of differences no swarm could close, since the mark itself would not give them again",
+    "undecided": 0,
+    "judgedBy": "Jeffan 4B",
+    "lastPass": null,
+    "questions": {
+      "kinds": [],
+      "heldSeed": 7919
+    }
+  }
+}
