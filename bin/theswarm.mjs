@@ -1,11 +1,12 @@
 // theswarm.mjs - THE ONE COMMAND THAT STARTS THE SWARM ON YOUR OWN MACHINE, from a site that carries it. A site serves the
 // dashboard as a page (ui/snapshot.py makes that page and everything beside it); what runs or changes anything needs The
-// Swarm's own program on your machine. theswarm.sh runs this file, after making sure there is a Node.js and a Python:
+// Swarm's own program on your machine. theswarm.sh runs this file, after finding a Node.js and a Python or fetching them:
 //   curl -fsSL https://<the site>/theswarm.sh | sh -s https://<the site>/
 //   sh ~/.theswarm/app/bin/theswarm.sh              (any time after that: it checks the site for a newer copy, and runs
 //                                                    what it has where the site cannot be reached)
 // What it does, in order, and nothing else:
-//   1. reads the site's manifest.json: every file of The Swarm with its SHA-256
+//   1. reads the site's manifest.json: every file of The Swarm with its SHA-256 (the repository as it is committed, whole:
+//      what you get is what cloning it would give you)
 //   2. fetches the files this machine does not already have, and REFUSES to start if any one does not match that list
 //   3. starts The Swarm's dashboard on 127.0.0.1 (only this machine can reach it), told which site it came from: that
 //      site's page, and no other, may then use it, so the page the command was copied from carries on as the dashboard
@@ -36,7 +37,8 @@ const APP = path.join(HOME, 'app');
 const SOURCE = path.join(HOME, 'source.txt');
 const PORTS = [8787, 8788, 8789]; // (the page looks at these, and no others)
 const LOOPBACK = /^(127\.0\.0\.1|localhost|\[::1\])$/i;
-const SAFE = /^[A-Za-z0-9][A-Za-z0-9._/+-]*$/;
+// (a file of the repository may begin with a dot, as .gitignore does; nothing may climb out of its folder)
+const SAFE = /^[A-Za-z0-9._][A-Za-z0-9._/+-]*$/;
 const sha = (buf) => createHash('sha256').update(buf).digest('hex');
 // (Node does not know that "localhost" may mean IPv4 only, where a site tried on this machine listens)
 const reach = (url) => {
@@ -187,7 +189,14 @@ say(
         port +
         '/ . Go back to the page: it carries on by itself. Ctrl+C here stops it.',
 );
-const child = spawn(python, args, { cwd: APP, stdio: 'inherit' });
+// (what The Swarm starts later by name, node and python3, must be the ones this was started with)
+const env = {
+  ...process.env,
+  PATH: [path.dirname(process.execPath), path.isAbsolute(python) ? path.dirname(python) : '', process.env.PATH || '']
+    .filter(Boolean)
+    .join(path.delimiter),
+};
+const child = spawn(python, args, { cwd: APP, stdio: 'inherit', env });
 child.on('error', (e) =>
   die(
     'Python 3 could not be started (' +

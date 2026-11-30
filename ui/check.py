@@ -3266,8 +3266,55 @@ check("the page written for a site is the dashboard itself, not a notice about i
       and _made.index("window.fetch=") < _made.index("let a=1;") and "url('fonts/figtree-latin.woff2')" in _made and "url('/fonts/" not in _made
       and "<\\/script>" in _made and _made.count("</script>") == 2
       and _snap.private_in("see " + _home + "/x") != "" and _snap.private_in("nothing of anyone's") == ""
-      and _snap.PORTS == [8787, 8788, 8789],
+      and _snap.PORTS == [8787, 8788, 8789]
+      and "Nothing has to be installed first" in _made and "64 GB" in _made
+      # (a site will not serve a file called package.json, nor a name that starts with a dot: they go under other names)
+      and _snap.served_as("package.json") == "app/package.json.txt" and _snap.served_as(".github/workflows/test.yml") == "app/dot-github/workflows/test.yml"
+      and _snap.served_as(".gitignore") == "app/dot-gitignore" and _snap.served_as("src/index.mjs") == "app/src/index.mjs",
       [_made[:200]])
+
+_lt = Path(_tf.mkdtemp(prefix="swarm-head-"))
+try:
+    def _g(*a):
+        return _sp.run(["git", "-C", str(_lt)] + list(a), capture_output=True, text=True,
+                       env=dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.org", GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.org"))
+    _g("init", "-q")
+    (_lt / "ui").mkdir()
+    (_lt / "ui" / "swarm_ui.py").write_text("# an older dashboard\n")
+    (_lt / "README.md").write_text("first\n")
+    _g("add", "-A")
+    _g("commit", "-q", "-m", "one")
+    try:
+        _snap.laid_out(_lt)
+        _early = "taken"
+    except SystemExit as _e:
+        _early = str(_e)
+    (_lt / "bin").mkdir()
+    (_lt / "bin" / "theswarm.mjs").write_text("// launcher\n")
+    (_lt / "bin" / "theswarm.sh").write_text("# launcher\n")
+    (_lt / "ui" / "swarm_ui.py").write_text("# a dashboard that knows --site\n")
+    (_lt / "specs").mkdir()
+    (_lt / "specs" / "a.swoa.json").write_text("{}\n")
+    (_lt / ".gitignore").write_text(".work/\n")
+    _g("add", "-A")
+    _g("commit", "-q", "-m", "two")
+    (_lt / "README.md").write_text("changed, and not committed\n")
+    (_lt / "new.txt").write_text("not committed\n")
+    _head = _snap.laid_out(_lt)
+    _head_files = dict(_snap.app_files(_head))
+    _sh.rmtree(_head, ignore_errors=True)
+    _work = _snap.laid_out(_lt, worktree=True)
+    _work_files = dict(_snap.app_files(_work))
+    _sh.rmtree(_work, ignore_errors=True)
+    check("what goes on a site is the repository as it is COMMITTED, whole, its published SwOAs and its dot-files with it: what a person gets is what cloning it "
+          "would give them, and nothing uncommitted rides along; where what is committed could not be started from a site yet, nothing is written and it says "
+          "to commit first; and the files as they are can be asked for by name",
+          "commit it first" in _early and "bin/theswarm.mjs" in _early
+          and _head_files.get("README.md") == b"first\n" and "new.txt" not in _head_files and "specs/a.swoa.json" in _head_files and ".gitignore" in _head_files
+          and _work_files.get("README.md") == b"changed, and not committed\n" and "new.txt" in _work_files,
+          [_early[:160], sorted(_head_files), sorted(_work_files)])
+finally:
+    _sh.rmtree(_lt, ignore_errors=True)
 
 _node = _sh.which("node")
 if _node:
@@ -3275,10 +3322,11 @@ if _node:
     try:
         _site = _t / "site"
         (_site / "app" / "ui").mkdir(parents=True)
-        _files = {"ui/swarm_ui.py": b"print('the dashboard')\n", "package.json": b"{}\n"}
+        _files = {"ui/swarm_ui.py": b"print('the dashboard')\n", "package.json": b"{}\n", ".github/workflows/test.yml": b"on: push\n", ".gitignore": b".work/\n"}
         _listed = []
         for _n, _raw in _files.items():
-            _from = "app/" + (_n + ".txt" if _n == "package.json" else _n)
+            _from = _snap.served_as(_n)
+            (_site / _from).parent.mkdir(parents=True, exist_ok=True)
             (_site / _from).write_bytes(_raw)
             _listed.append({"path": _n, "from": _from, "bytes": len(_raw), "sha256": __import__("hashlib").sha256(_raw).hexdigest()})
         (_site / "manifest.json").write_text(json.dumps({"app": "theswarm", "version": "v1", "files": _listed}))
@@ -3301,7 +3349,7 @@ if _node:
         _third = _sp.run([_node, _launcher, "ftp://nowhere/"], capture_output=True, text=True, env=_env, timeout=120)
         _fs.shutdown()
         _fs.server_close()
-        check("the one command's launcher fetches The Swarm by the site's own list, each file checked, under its true name, and starts the dashboard told which "
+        check("the one command's launcher fetches The Swarm by the site's own list, each file checked, under its true name (a name with a dot, and package.json, too), and starts the dashboard told which "
               "site it came from; a file that is not the one the list names stops it with nothing written and nothing started; and only https, or this machine, "
               "is fetched from",
               _first.returncode == 0 and _got == _files and "each checked (version v1)" in _first.stdout

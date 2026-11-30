@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """snapshot.py - THE DASHBOARD FOR A SITE THAT ONLY SERVES FILES, with everything such a site needs beside it.
 
-    python3 ui/snapshot.py <folder>            writes the folder (see below)
-    python3 ui/snapshot.py <folder> --root R   of another checkout
+    python3 ui/snapshot.py <folder>              writes the folder (see below), from what this repository has COMMITTED
+    python3 ui/snapshot.py <folder> --root R     of another checkout
+    python3 ui/snapshot.py <folder> --worktree   from the files as they are here, committed or not (to try a change)
 
 The dashboard (ui/swarm_ui.py) is a page served by a program on a person's own machine: it reads the repository's
 files, and its buttons start and stop things there. A site that serves files has no such program. What is written here
@@ -18,16 +19,19 @@ makes the same page work on such a site, and become the real thing when the prog
   theswarm.mjs    the launcher it hands over to (bin/): fetch The Swarm from the site, check every file, start it
   manifest.json   every file of The Swarm with its SHA-256: the launcher fetches by this list and refuses what does not
                   match it
-  app/            those files (the repository as it is here: bin, src, training, ui, specs, python, tools)
+  app/            those files: THE REPOSITORY AS IT IS COMMITTED, whole (its head), the published SwOAs in specs/ with it.
+                  What a person gets from the site is what they would get by cloning the repository, and the page they
+                  see before starting it is the page that clone would show them: nothing of this machine's own runs.
 
-HOW THE PAGE IS TAKEN. The dashboard is started here on a port of its own, on this machine only, with nothing looked up
-on the network; the whole page and every address the page's script reads are asked of it once; it is stopped. The page's
-script is left exactly as it is: a few lines put before it stand where the program would.
+HOW THE PAGE IS TAKEN. The repository's head is laid out in a folder of its own (as a clone would be); ITS dashboard is
+started there on a port of its own, on this machine only, with nothing looked up on the network; the whole page and every
+address the page's script reads are asked of it once; it is stopped and the folder is taken away. The page's script is
+left exactly as it is: a few lines put before it stand where the program would. Because the page is that clone's, it does
+not change under the person when their own copy starts: what they saw is what theirs shows.
 
 WHAT IS LEFT OUT. A part of the page that names a place under the person's own folder (what is installed on this machine,
 and where: the Uninstall Helper, the recommendations) is about this machine and not about the swarm: it is not carried,
-and a folder that would still carry such a path is not written (it is checked). The lineup this machine chose
-(src/config.json) goes as the repository has it, not as this machine set it.
+and a folder that would still carry such a path is not written (it is checked).
 """
 import argparse
 import hashlib
@@ -37,6 +41,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -53,8 +58,6 @@ PLAIN = ["/api/build", "/api/busy", "/api/eval", "/api/live", "/now/busy", "/now
 # and with one: the few values each can take
 ASKED = {"/fragment/evtable?view=": ["table", "paper", "chart"], "/fragment/list?split=": ["held", "train"],
          "/fragment/trainq?split=": ["held", "train"]}
-# the folders of the repository that are The Swarm as it runs
-APP = ["bin", "src", "training", "ui", "specs", "python", "tools"]
 # where the program listens on a person's machine: the page looks at these and no others (bin/theswarm.mjs)
 PORTS = [8787, 8788, 8789]
 
@@ -63,6 +66,10 @@ def taken(root):
     """Start the dashboard on a port of its own, ask it for the page and what the page reads, stop it.
     -> (the whole page, {address: [content type, body]})"""
     os.environ["SWARM_NO_LOOKUP"] = "1"  # (nothing is asked of the network for this)
+    # (the dashboard that draws the page is the laid-out repository's own, not the one this file sits beside)
+    sys.path.insert(0, str(Path(root) / "ui"))
+    for name in ("swarm_ui", "data", "cleanup", "questions", "sample", "upstream", "publish"):
+        sys.modules.pop(name, None)
     import swarm_ui
 
     swarm_ui.ARGS = argparse.Namespace(port=0, card_starts=False, root=str(root), site="")
@@ -201,10 +208,12 @@ BOX = (
     '<div class="cmd"><code>curl -fsSL theswarm.sh | sh</code><button type="button" data-start-copy>Copy</button></div>'
     '<div class="state"><i></i><div><b>Not running right now</b><span>Run the command to start The Swarm on this machine.</span></div></div>'
     "<ul>"
-    "<li><b>For a Mac with Apple silicon.</b> The Swarm was proven on one with 64 GB of memory. Serving the swarm takes about "
-    "3 GB; training it against a larger model takes that model's memory as well. It does not run on Windows or on Linux.</li>"
-    "<li>Paste it into Terminal. It never asks for a password. It needs Node.js 20 or later and Python 3; where one is missing "
-    "it says how to get it, and changes nothing.</li>"
+    "<li><b>For a Mac with Apple silicon.</b> It does not run on Windows or on Linux. The Swarm was proven on a Mac with 64 GB "
+    "of memory: that holds the swarm and the 30B model it was trained against, and not much more. Serving the trained swarm "
+    "takes about 3 GB and fits any such Mac; with less than 64 GB, train against a smaller model.</li>"
+    "<li>Paste it into Terminal. Nothing has to be installed first, and it never asks for a password. Where this Mac has no "
+    "Node.js or no Python 3, it fetches their own builds into ~/.theswarm, for this only. No Homebrew, and nothing else on "
+    "the machine is changed.</li>"
     "<li>It fetches The Swarm from this address, checks every file against the site's own list, and starts it on 127.0.0.1, "
     "where only this machine can reach it. Then this page carries on as your dashboard: no new page opens.</li>"
     "<li>It runs until you stop it in Terminal with Ctrl+C: a training run can take hours. The models are fetched later, when "
@@ -241,44 +250,84 @@ def private_in(text):
     return ""
 
 
-def app_files(root):
-    """The Swarm as it runs: every file of its folders that the repository knows or would know (not what it ignores), and
-    package.json. -> [(path in the repository, bytes)], in order. The lineup this machine chose goes as the repository has it."""
-    def git(*args):
-        return subprocess.run(["git", "-C", str(root)] + list(args), capture_output=True, timeout=120)
+def laid_out(root, worktree=False):
+    """The repository in a folder of its own, as a clone of it would be: its head (what is committed), or with `worktree`
+    the files as they are here (what git knows of or would, not what it ignores). -> the folder (the caller takes it away)"""
+    def git(*args, **kw):
+        return subprocess.run(["git", "-C", str(root)] + list(args), capture_output=True, timeout=300, **kw)
 
-    names = set()
-    for args in (["ls-files", "--"] + APP + ["package.json"], ["ls-files", "-o", "--exclude-standard", "--"] + APP):
-        r = git(*args)
-        if r.returncode:
-            raise SystemExit("this is not a checkout of The Swarm that git can list (%s): nothing was written" % r.stderr.decode("utf-8", "replace").strip()[:200])
-        names |= set(n for n in r.stdout.decode("utf-8").splitlines() if n)
-    out = []
-    for name in sorted(names):
-        f = root / name
-        if not f.is_file() or f.name.startswith(".") or "__pycache__" in name:
-            continue
-        raw = f.read_bytes()
-        if name == "src/config.json":
-            head = git("show", "HEAD:src/config.json")
-            if head.returncode == 0:
-                raw = head.stdout
-        out.append((name, raw))
+    out = Path(tempfile.mkdtemp(prefix="the-swarm-head-"))
+    if worktree:
+        names = set()
+        for args in (["ls-files"], ["ls-files", "-o", "--exclude-standard"]):
+            r = git(*args)
+            if r.returncode:
+                raise SystemExit("this is not a checkout of The Swarm that git can list: nothing was written")
+            names |= set(n for n in r.stdout.decode("utf-8").splitlines() if n)
+        for name in sorted(names):
+            f = Path(root) / name
+            if f.is_file() and "__pycache__" not in name:
+                (out / name).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(f, out / name)
+        # (the lineup this machine chose goes as the repository has it, not as this machine set it)
+        head = git("show", "HEAD:src/config.json")
+        if head.returncode == 0:
+            (out / "src" / "config.json").write_bytes(head.stdout)
+    else:
+        a = git("archive", "--format=tar", "HEAD")
+        if a.returncode:
+            raise SystemExit("this is not a checkout of The Swarm with a commit to take (%s): nothing was written" % a.stderr.decode("utf-8", "replace").strip()[:200])
+        x = subprocess.run(["tar", "-x", "-C", str(out)], input=a.stdout, capture_output=True, timeout=300)
+        if x.returncode:
+            raise SystemExit("the repository's head could not be laid out: nothing was written")
+    for need in ("bin/theswarm.mjs", "bin/theswarm.sh", "ui/swarm_ui.py"):
+        if not (out / need).is_file():
+            shutil.rmtree(out, ignore_errors=True)
+            raise SystemExit("what is committed here has no %s yet, so it could not be started from a site: commit it first, "
+                             "or use --worktree to write from the files as they are. Nothing was written." % need)
+    if "--site" not in (out / "ui" / "swarm_ui.py").read_text(encoding="utf-8"):
+        shutil.rmtree(out, ignore_errors=True)
+        raise SystemExit("the dashboard that is committed here does not know the site it is started from yet: commit it first, "
+                         "or use --worktree. Nothing was written.")
     return out
 
 
-def write(folder, root=None):
+def served_as(name):
+    """The name a file goes by on the site. A site will not serve a file called package.json, nor one whose name (or
+    folder's) starts with a dot: those go under another name, and the list says which name is which."""
+    parts = ["dot-" + p[1:] if p.startswith(".") else p for p in name.split("/")]
+    if parts[-1] in ("package.json", "package-lock.json"):
+        parts[-1] += ".txt"
+    return "app/" + "/".join(parts)
+
+
+def app_files(laid):
+    """Every file of the laid-out repository. -> [(its path in the repository, its bytes)], in order"""
+    out = []
+    for f in sorted(p for p in Path(laid).rglob("*") if p.is_file()):
+        name = f.relative_to(laid).as_posix()
+        if "__pycache__" in name or name.startswith(".work/"):
+            continue
+        out.append((name, f.read_bytes()))
+    return out
+
+
+def write(folder, root=None, worktree=False):
     root = Path(root or HERE.parent).resolve()
-    page, kept = taken(root)
+    laid = laid_out(root, worktree)
+    try:
+        files = app_files(laid)  # (before its dashboard runs there and writes its own working files)
+        page, kept = taken(laid)
+    finally:
+        shutil.rmtree(laid, ignore_errors=True)
     home = str(Path.home())
-    mine = lambda t: home in t or home.replace("/", "\\/") in t  # noqa: E731
+    mine = lambda t: home in t or home.replace("/", "\\/") in t or str(laid) in t  # noqa: E731
     left = sorted(k for k, v in kept.items() if mine(v[1]))
     kept = {k: v for k, v in kept.items() if k not in left}
     text = page_of(page, kept)
     found = private_in(text)
     if found:
         raise SystemExit("the page would carry a path of this machine (%s): nothing was written" % found)
-    files = app_files(root)
     for name, raw in files:
         if home.encode("utf-8") in raw:
             raise SystemExit("%s carries a path of this machine: nothing was written" % name)
@@ -288,17 +337,17 @@ def write(folder, root=None):
         shutil.rmtree(folder)
     (folder / "fonts").mkdir(parents=True)
     faces = sorted(set(re.findall(r"fonts/([a-z-]+\.woff2)", text)))
+    by_name = dict(files)
     for name in faces:
-        shutil.copyfile(HERE / "fonts" / name, folder / "fonts" / name)
+        (folder / "fonts" / name).write_bytes(by_name["ui/fonts/" + name])
     (folder / "index.html").write_text(text, encoding="utf-8")
     # the launcher, beside the page (the command fetches these two by name)
     for name in ("theswarm.sh", "theswarm.mjs"):
-        shutil.copyfile(root / "bin" / name, folder / name)
-    # THE SWARM ITSELF, and the list the launcher fetches by. A site will not serve a file called package.json, nor one
-    # whose name starts with a dot: package.json goes under another name, and the list says which name is which.
+        (folder / name).write_bytes(by_name["bin/" + name])
+    # THE SWARM ITSELF, and the list the launcher fetches by
     listed = []
     for name, raw in files:
-        where = "app/" + (name + ".txt" if name.split("/")[-1] in ("package.json", "package-lock.json") else name)
+        where = served_as(name)
         dest = folder / where
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(raw)
@@ -306,16 +355,19 @@ def write(folder, root=None):
     version = hashlib.sha256("\n".join(f["path"] + ":" + f["sha256"] for f in listed).encode("utf-8")).hexdigest()[:12]
     (folder / "manifest.json").write_text(json.dumps({"app": "theswarm", "version": version, "files": listed}, indent=1), encoding="utf-8")
     return {"folder": str(folder), "page": len(text.encode("utf-8")), "kept": len(kept), "left": left, "faces": faces,
-            "files": len(listed), "bytes": sum(f["bytes"] for f in listed), "version": version}
+            "files": len(listed), "bytes": sum(f["bytes"] for f in listed), "version": version,
+            "specs": sorted(n for n, _ in files if n.startswith("specs/") and n.endswith(".swoa.json")), "worktree": worktree}
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description="Write the dashboard, and The Swarm beside it, for a site that only serves files.")
     ap.add_argument("folder")
     ap.add_argument("--root", default=None, help="the repository to write from (default: this one)")
+    ap.add_argument("--worktree", action="store_true", help="write from the files as they are here, committed or not (default: what is committed)")
     a = ap.parse_args()
-    got = write(a.folder, a.root)
-    print("wrote %s: the page (%d kB, %d of its reads carried), The Swarm itself (%d files, %d kB, version %s) and its launcher"
-          % (got["folder"], got["page"] // 1000, got["kept"], got["files"], got["bytes"] // 1000, got["version"]))
+    got = write(a.folder, a.root, a.worktree)
+    print("wrote %s: the page (%d kB, %d of its reads carried), The Swarm %s (%d files, %d kB, version %s, %d published SwOA) and its launcher"
+          % (got["folder"], got["page"] // 1000, got["kept"], "as its files are here" if got["worktree"] else "as it is committed",
+             got["files"], got["bytes"] // 1000, got["version"], len(got["specs"])))
     if got["left"]:
         print("left out of the page, being about this machine (they name places under your own folder): " + ", ".join(got["left"]))
