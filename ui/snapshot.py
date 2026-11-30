@@ -293,11 +293,14 @@ def laid_out(root, worktree=False):
 
 
 def served_as(name):
-    """The name a file goes by on the site. A site will not serve a file called package.json, nor one whose name (or
-    folder's) starts with a dot: those go under another name, and the list says which name is which."""
+    """The name a file goes by on the site. A site will not serve a file whose name (or folder's) starts with a dot, nor
+    one called package.json; and the gateway this was first published through (eth.limo) answers 502 for package.json.txt
+    as well, so the word is kept out of the name altogether. Those go under another name, and the list says which name
+    is which."""
     parts = ["dot-" + p[1:] if p.startswith(".") else p for p in name.split("/")]
-    if parts[-1] in ("package.json", "package-lock.json"):
-        parts[-1] += ".txt"
+    last = {"package.json": "pkg-json.txt", "package-lock.json": "pkg-lock-json.txt"}.get(parts[-1])
+    if last:
+        parts[-1] = last
     return "app/" + "/".join(parts)
 
 

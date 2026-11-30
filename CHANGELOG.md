@@ -19,7 +19,9 @@ The first version.
   other (`--site`); started without one, it accepts nothing from outside the machine, as before. The launcher is for a
   Mac with Apple silicon: it was proven on one with 64 GB of memory, which holds the swarm and the 30B model it was
   trained against and not much more, and it says so where a Mac has less. A part of the page that names places under
-  your own folder (what is installed on your machine) is left off the site.
+  your own folder (what is installed on your machine) is left off the site. (First published, the one command stopped at
+  one file: the gateway answered 502 for `package.json.txt`, as it does for `package.json`. It now goes as
+  `pkg-json.txt`.)
 - **A merge request that publishes a SwOA no longer fails the formatting check** (2026-11-29). Publish writes
   `specs/<name>.swoa.json` whole, in its own layout, and the check that every file is formatted failed on it. A
   published SwOA is now passed by the formatter, like the other files the trainers write whole; its hashes are of its
