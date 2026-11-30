@@ -3262,6 +3262,12 @@ check("the page written for a site is the dashboard itself, not a notice about i
       "page's own script; its faces are found beside it; what it carries cannot end the script early; and a path under a person's own folder is found",
       not re.search(r"\bcopy of\b|\ba copy\b", _made, re.I) and 'id="start-swarm"' in _made and "Start The Swarm on this machine" in _made
       and "Paste this one command into Terminal" in _made and "Not running right now" in _made and "For a Mac with Apple silicon" in _made
+      # (a browser that asks the person before a page may reach their machine is waited for, not given up on after a second; one that refused says how to allow it)
+      and "navigator.permissions.query({name:'local-network-access'})" in _made and "look(may==='prompt')" in _made and "!patient&&typeof AbortSignal" in _made
+      and 'Allow "Local network access" for this site' in _made and "if(HERE)return '';" in _made
+      # (the state line follows The Crew's Start card: nothing shown and nothing looked for until the command is copied, then waiting with a way to stop looking)
+      and '<div class="state" role="status" aria-live="polite" hidden></div>' in _made and "Waiting for the command" in _made and "data-start-stop" in _made
+      and "if(!base){mode='waiting';since=Date.now();paint();}tick();" in _made and "Bringing this page over to it" in _made
       and "does not run on Windows or on Linux" in _made
       and _made.index("window.fetch=") < _made.index("let a=1;") and "url('fonts/figtree-latin.woff2')" in _made and "url('/fonts/" not in _made
       and "<\\/script>" in _made and _made.count("</script>") == 2

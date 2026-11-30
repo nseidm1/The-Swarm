@@ -6,6 +6,14 @@ What changed, for a person deciding whether to update. Newest first. Versions fo
 
 The first version.
 
+- **On a site, the page waits for the browser's leave to reach your machine** (2026-11-30). Chrome asks before a
+  site's page may reach a program on the machine it is open on. The page looked for The Swarm for a second at a time
+  and gave up, so with that question unanswered (or refused) it went on saying "Not running right now" beside a
+  Swarm that was running. It now waits for the answer and says what the question is for, and where the browser has
+  refused it says how to allow it. The box's state line follows the same steps as The Crew's Start card: nothing is
+  shown or looked for until the command is copied, then "Waiting for the command" with a way to stop looking, then
+  running, with the page carrying over to it.
+
 - **A site carries what the dashboard needs to run, not the whole repository** (2026-11-30). What `ui/snapshot.py`
   writes for a site held every committed file, so the copy was about 10 MB, more than half of it the documentation's
   pictures. It now holds the program, training with its published proofs, the published SwOAs, `package.json` and the

@@ -118,33 +118,61 @@ SHIM = r"""
   const real=window.fetch.bind(window);
   const RAN='theswarm.ran', PORT='theswarm.port';
   const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}};
-  let base=null, looking=0, wanted=null, lastClick=0, lastEl=null;
+  let base=null, looking=0, asking=false, wanted=null, lastClick=0, lastEl=null;
   const $=(s)=>document.querySelector(s);
   const key=(input)=>{let p='';try{const u=new URL(typeof input==='string'?input:input.url,location.href);p=u.pathname+u.search;}catch(e){p=String(input);}
     // (the page asks from the site's root; it may live in a folder of the site: only the address after the folder counts)
     const at=p.search(/\/(api|now|fragment|run|serve|eval|whole|converse|config|steer|spec|engine|questions|uninstall)(\/|\?|$)/);return at>=0?p.slice(at):p;};
-  const state=(on,head,text)=>{const d=$('#start-swarm');if(!d)return;const s=d.querySelector('.state');s.classList.toggle('on',!!on);
-    s.querySelector('b').textContent=head;s.querySelector('span').textContent=text;};
-  const box=()=>{const d=$('#start-swarm');if(!d)return;if(!d.open)d.showModal();watch(1500);};
+  // THE STATE LINE, AS THE CREW'S START CARD HAS IT. Nothing is shown and the machine is not looked at until the command has
+  // been copied here. Then: waiting for the command (three dots, and a way to stop looking), running and the page coming
+  // over to it, this page as the dashboard; and for someone who has run it before, "not running right now".
+  let mode='idle', since=0, may='';
+  const WORDS={joining:['Running on this machine','Bringing this page over to it…'],active:['Running on this machine','This page is now your dashboard.'],
+    rest:['Not running right now','Run the command to start The Swarm on this machine.'],
+    barred:['Your browser is keeping this page from this machine','Allow "Local network access" for this site (the icon at the left of the address bar, then Site settings), and reload the page.']};
+  const paint=()=>{const d=$('#start-swarm');if(!d)return;const s=d.querySelector('.state');s.hidden=mode==='idle';s.dataset.state=mode;if(mode==='idle')return;
+    const w=mode==='waiting'?['Waiting for the command',
+      Date.now()-since>90000?'Nothing seen yet. If Terminal says The Swarm is running, this browser is not letting the page reach this machine: allow "Local network access" for this site, or open the address Terminal shows.'
+      :may==='prompt'?'Paste it into Terminal and press Return. If your browser asks to let this page reach apps on this device, allow it: that is how the page finds The Swarm. This page carries on by itself.'
+      :'Paste it into Terminal and press Return. This page carries on by itself.']:WORDS[mode];
+    const mark=mode==='waiting'?'<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>':mode==='joining'?'<span class="spin" aria-hidden="true"></span>':'<span class="dot" aria-hidden="true"></span>';
+    s.innerHTML=mark+'<div class="t"><b></b><span></span></div>'+(mode==='waiting'?'<button type="button" class="stop" data-start-stop>Stop looking</button>':'');
+    s.querySelector('b').textContent=w[0];s.querySelector('.t span').textContent=w[1];};
+  const box=()=>{const d=$('#start-swarm');if(!d)return;if(!d.open)d.showModal();if(mode==='idle'&&store(RAN)==='1')mode='rest';paint();tick();};
   // ONE PORT: is The Swarm answering there?
-  const ask=async(port)=>{try{const o=typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(1200)}:{};
+  // THE BROWSER'S OWN LEAVE. A browser may ask the person before a site's page reaches a program on their machine (Chrome:
+  // "Local network access"; found on the live site 2026-11-30, where the page never found The Swarm running beside it).
+  // While it is asking, the page waits for the answer and says what the question is for: a look that gives up after a
+  // second would be refused before the person could answer. Where it was refused, the box says how to allow it.
+  // (a page that is itself on this machine needs no leave, whatever the browser answers about it)
+  const HERE=/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);
+  const leave=async()=>{if(HERE)return '';try{return (await navigator.permissions.query({name:'local-network-access'})).state;}catch(e){return '';}};
+  const ask=async(port,patient)=>{try{const o=!patient&&typeof AbortSignal!=='undefined'&&AbortSignal.timeout?{signal:AbortSignal.timeout(1200)}:{};
       const j=await (await real('http://127.0.0.1:'+port+'/api/hello',{cache:'no-store',...o})).json();return j&&j.app==='theswarm'?port:0;}catch(e){return 0;}};
-  const look=async()=>{const last=Number(store(PORT))||0;const tries=[...new Set([last,...PORTS].filter(Boolean))];
-    return (await Promise.all(tries.map(ask))).find(Boolean)||0;};
+  const look=async(patient)=>{const last=Number(store(PORT))||0;const tries=[...new Set([last,...PORTS].filter(Boolean))];
+    return (await Promise.all(tries.map((p)=>ask(p,patient)))).find(Boolean)||0;};
   // IT IS RUNNING: from here every read and every button goes to it. The dashboard as it is on this machine is drawn in
   // place of what the page carried, and what the person pressed to get here is pressed for them.
-  const live=async(port)=>{base='http://127.0.0.1:'+port;store(PORT,String(port));clearInterval(looking);looking=0;
-    state(true,'Running on this machine','This page is now your dashboard.');
+  const live=async(port)=>{clearTimeout(looking);looking=0;mode='joining';paint();base='http://127.0.0.1:'+port;store(PORT,String(port));
     try{const r=await real(base+'/fragment/app',{cache:'no-store'});if(r.ok){const top=$('#top');if(top)top.innerHTML=await r.text();}}catch(e){}
+    mode='active';paint();
     const d=$('#start-swarm');if(d&&d.open)setTimeout(()=>d.close(),700);
     const again=wanted;wanted=null;
     if(again&&again.id){setTimeout(()=>{const b=document.getElementById(again.id);if(b&&!b.disabled)b.click();},900);}
     window.dispatchEvent(new CustomEvent('swarm:running'));};
-  const gone=()=>{if(!base)return;base=null;state(false,'Not running right now','Run the command to start The Swarm on this machine.');watch(5000);
+  const gone=()=>{if(!base)return;base=null;mode='rest';paint();tick();
     window.dispatchEvent(new CustomEvent('swarm:stopped'));};
-  // (a first visit never looks at the machine: only once the command has been copied in this browser, or the box is open)
-  function watch(every){clearInterval(looking);looking=0;if(base)return;
-    const once=async()=>{if(base)return;const p=await look();if(p&&!base)live(p);};once();looking=setInterval(once,every);}
+  // (a first visit never looks at the machine: only once the command has been copied in this browser)
+  async function tick(){clearTimeout(looking);looking=0;if(base||mode==='idle'||mode==='joining'||asking)return;
+    may=await leave();
+    if(may==='denied'){mode='barred';paint();looking=setTimeout(tick,4000);return;}
+    if(mode==='barred')mode='waiting';
+    if(may==='prompt')paint();
+    asking=true;const p=await look(may==='prompt');asking=false; // (while the browser is asking the person, the answer is waited for)
+    if(base||mode==='idle')return;
+    if(p)return live(p);
+    if(mode==='waiting'&&Date.now()-since>15*60000)mode='rest';
+    paint();looking=setTimeout(tick,mode==='waiting'?1200:2500);}
   window.theSwarm={start:box,running:()=>!!base};
   window.fetch=(input,opts)=>{
     const k=key(input), method=((opts&&opts.method)||'GET').toUpperCase();
@@ -161,9 +189,10 @@ SHIM = r"""
   document.addEventListener('click',(ev)=>{lastClick=Date.now();lastEl=ev.target.closest('button,[role=button],a,select,input')||ev.target;},true);
   document.addEventListener('click',(ev)=>{
     if(ev.target.closest('[data-start-swarm]')){ev.preventDefault();box();}
+    if(ev.target.closest('[data-start-stop]')){mode='idle';clearTimeout(looking);looking=0;paint();}
     if(ev.target.closest('[data-start-close]')){const d=$('#start-swarm');if(d)d.close();}
     const y=ev.target.closest('[data-start-copy]');
-    if(y){const text=$('#start-swarm code').textContent;store(RAN,'1');watch(1500);
+    if(y){const text=$('#start-swarm code').textContent;store(RAN,'1');if(!base){mode='waiting';since=Date.now();paint();}tick();
       const done=()=>{y.textContent='Copied';setTimeout(()=>{y.textContent='Copy';},1500);};
       if(navigator.clipboard)navigator.clipboard.writeText(text).then(done,()=>{y.textContent='Select it and copy';});else y.textContent='Select it and copy';}
   });
@@ -172,7 +201,7 @@ SHIM = r"""
     const site=new URL('.',location.href).href;
     const c=$('#start-swarm code');if(c)c.textContent='curl -fsSL '+site+'theswarm.sh | sh -s '+site;
     document.querySelectorAll('#start-swarm a[data-file]').forEach((a)=>{a.href=site+a.dataset.file;});
-    if(store(RAN)==='1')watch(5000);
+    if(store(RAN)==='1'){mode='rest';tick();}
   });
 })();
 """
@@ -187,11 +216,24 @@ STYLE = """
 #start-swarm .cmd{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:18px;border:1px solid var(--line);background:var(--ink)}
 #start-swarm code{flex:1;font:600 14px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--fog);white-space:pre-wrap;word-break:break-all}
 #start-swarm .cmd button{flex:none;font:600 16px/1 var(--body, system-ui, sans-serif);border:0;border-radius:999px;background:var(--teal);color:var(--onfill);padding:13px 22px;cursor:pointer}
-#start-swarm .state{display:flex;align-items:center;gap:16px;margin:14px 0 4px;padding:16px 18px;border-radius:18px;border:1px solid var(--line);background:rgba(5,7,12,.5)}
-#start-swarm .state i{flex:none;width:12px;height:12px;border-radius:50%;background:var(--dim);box-shadow:0 0 0 5px rgba(107,119,144,.18)}
-#start-swarm .state.on i{background:var(--teal);box-shadow:0 0 0 5px rgba(52,211,153,.22)}
+#start-swarm .state{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin:14px 0 4px;padding:16px 18px;border-radius:18px;border:1px solid var(--line);background:rgba(5,7,12,.5)}
+#start-swarm .state[hidden]{display:none}
+#start-swarm .state[data-state=waiting],#start-swarm .state[data-state=barred]{border-color:rgba(232,185,112,.45)}
+#start-swarm .state[data-state=active],#start-swarm .state[data-state=joining]{border-color:rgba(52,211,153,.55);background:rgba(52,211,153,.1)}
+#start-swarm .state .t{flex:1 1 260px;min-width:0}
 #start-swarm .state b{display:block;color:var(--fog);font-weight:600}
-#start-swarm .state span{color:var(--mist)}
+#start-swarm .state .t span{color:var(--mist);font-size:14px;overflow-wrap:anywhere}
+#start-swarm .state .dot{flex:none;width:12px;height:12px;border-radius:50%;background:var(--dim)}
+#start-swarm .state[data-state=active] .dot{background:var(--teal);box-shadow:0 0 16px rgba(52,211,153,.8)}
+#start-swarm .state .dots{display:inline-flex;gap:5px;align-items:center;flex:none}
+#start-swarm .state .dots i{width:7px;height:7px;border-radius:50%;background:var(--teal);animation:start-bounce 1s ease-in-out infinite}
+#start-swarm .state .dots i:nth-child(2){animation-delay:.15s}
+#start-swarm .state .dots i:nth-child(3){animation-delay:.3s}
+#start-swarm .state .spin{flex:none;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--teal);animation:start-spin .8s linear infinite}
+#start-swarm .state .stop{flex:none;font:600 15px/1 var(--body, system-ui, sans-serif);border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fog);padding:11px 18px;cursor:pointer}
+@keyframes start-bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+@keyframes start-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#start-swarm .state .dots i,#start-swarm .state .spin{animation:none}}
 #start-swarm ul{margin:14px 0 6px;padding-left:20px;color:var(--mist)}
 #start-swarm li{margin:8px 0}
 #start-swarm a{color:var(--fog)}
@@ -207,7 +249,7 @@ BOX = (
     "with your own models. Nothing is hosted by us.</p>"
     "<h3>Paste this one command into Terminal</h3>"
     '<div class="cmd"><code>curl -fsSL theswarm.sh | sh</code><button type="button" data-start-copy>Copy</button></div>'
-    '<div class="state"><i></i><div><b>Not running right now</b><span>Run the command to start The Swarm on this machine.</span></div></div>'
+    '<div class="state" role="status" aria-live="polite" hidden></div>'
     "<ul>"
     "<li><b>For a Mac with Apple silicon.</b> It does not run on Windows or on Linux. The Swarm was proven on a Mac with 64 GB "
     "of memory: that holds the swarm and the 30B model it was trained against, and not much more. Serving the trained swarm "
