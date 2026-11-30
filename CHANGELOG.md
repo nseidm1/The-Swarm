@@ -6,6 +6,11 @@ What changed, for a person deciding whether to update. Newest first. Versions fo
 
 The first version.
 
+- **A site copy's version covers its page** (2026-11-30). The version `ui/snapshot.py` gives a site copy was worked out
+  from the files The Swarm runs from. The page is made by that tool and is not one of them, so a change to the page
+  alone left the version as it was, and a publisher was told there was nothing new to publish. The version now covers
+  the page too, without the moments written into it, so the same repository still gives the same version.
+
 - **On a site, the page waits for the browser's leave to reach your machine** (2026-11-30). Chrome asks before a
   site's page may reach a program on the machine it is open on. The page looked for The Swarm for a second at a time
   and gave up, so with that question unanswered (or refused) it went on saying "Not running right now" beside a

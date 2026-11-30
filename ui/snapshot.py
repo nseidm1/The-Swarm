@@ -374,6 +374,16 @@ def app_files(laid):
     return out
 
 
+def version_of(listed, page):
+    """The version of what a site is given: the files The Swarm runs from AND the page. The page is made here, not in
+    that list, so a change to it alone (the Start box, what the page carries) used to leave the version as it was, and
+    whoever publishes the site was told nothing had changed. The moments written into the page (when a spec was
+    written out) are left out of it, so that the same repository gives the same version each time."""
+    still = re.sub(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?", "", page)
+    said = "\n".join(f["path"] + ":" + f["sha256"] for f in listed) + "\npage:" + hashlib.sha256(still.encode("utf-8")).hexdigest()
+    return hashlib.sha256(said.encode("utf-8")).hexdigest()[:12]
+
+
 def write(folder, root=None, worktree=False):
     root = Path(root or HERE.parent).resolve()
     laid = laid_out(root, worktree)
@@ -414,7 +424,7 @@ def write(folder, root=None, worktree=False):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(raw)
         listed.append({"path": name, "from": where, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()})
-    version = hashlib.sha256("\n".join(f["path"] + ":" + f["sha256"] for f in listed).encode("utf-8")).hexdigest()[:12]
+    version = version_of(listed, text)
     (folder / "manifest.json").write_text(json.dumps({"app": "theswarm", "version": version, "files": listed}, indent=1), encoding="utf-8")
     return {"folder": str(folder), "page": len(text.encode("utf-8")), "kept": len(kept), "left": left, "faces": faces,
             "files": len(listed), "bytes": sum(f["bytes"] for f in listed), "version": version,

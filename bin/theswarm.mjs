@@ -35,7 +35,11 @@ if (major < 18 || (major === 18 && minor < 17))
 const HOME = process.env.SWARM_HOME || path.join(os.homedir(), '.theswarm');
 const APP = path.join(HOME, 'app');
 const SOURCE = path.join(HOME, 'source.txt');
-const PORTS = [8787, 8788, 8789]; // (the page looks at these, and no others)
+// (the page looks at these, and no others. SWARM_PORTS is for the checks, which must not find a Swarm this machine is running)
+const PORTS = (process.env.SWARM_PORTS || '8787,8788,8789')
+  .split(',')
+  .map(Number)
+  .filter((p) => p > 0 && p < 65536);
 const LOOPBACK = /^(127\.0\.0\.1|localhost|\[::1\])$/i;
 // (a file of the repository may begin with a dot, as .gitignore does; nothing may climb out of its folder)
 const SAFE = /^[A-Za-z0-9._][A-Za-z0-9._/+-]*$/;

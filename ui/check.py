@@ -3273,6 +3273,10 @@ check("the page written for a site is the dashboard itself, not a notice about i
       and "<\\/script>" in _made and _made.count("</script>") == 2
       and _snap.private_in("see " + _home + "/x") != "" and _snap.private_in("nothing of anyone's") == ""
       and _snap.PORTS == [8787, 8788, 8789]
+      # (the version covers the page as well as the files, and not the moment written into the page)
+      and _snap.version_of([{"path": "a", "sha256": "1"}], "<p>one 2026-11-30T16:43:14+00:00</p>") == _snap.version_of([{"path": "a", "sha256": "1"}], "<p>one 2026-12-01T01:02:03+00:00</p>")
+      and _snap.version_of([{"path": "a", "sha256": "1"}], "<p>one</p>") != _snap.version_of([{"path": "a", "sha256": "1"}], "<p>two</p>")
+      and _snap.version_of([{"path": "a", "sha256": "1"}], "<p>one</p>") != _snap.version_of([{"path": "a", "sha256": "2"}], "<p>one</p>")
       and "Nothing has to be installed first" in _made and "64 GB" in _made
       # (a site will not serve a file called package.json, nor a name that starts with a dot: they go under other names)
       and _snap.served_as("package.json") == "app/pkg-json.txt" and "package" not in _snap.served_as("sub/package-lock.json")
@@ -3352,7 +3356,14 @@ if _node:
         _py = _t / "python-stand-in"
         _py.write_text("#!/bin/sh\necho \"STARTED $*\"\n")
         _py.chmod(0o755)
-        _env = dict(os.environ, SWARM_HOME=str(_t / "home"), SWARM_PYTHON=str(_py))
+        # (ports of its own: a Swarm that is running on this machine is not this check's, and must not be found by it)
+        _socks = [__import__("socket").socket() for _ in range(2)]
+        for _s in _socks:
+            _s.bind(("127.0.0.1", 0))
+        _ports = ",".join(str(_s.getsockname()[1]) for _s in _socks)
+        for _s in _socks:
+            _s.close()
+        _env = dict(os.environ, SWARM_HOME=str(_t / "home"), SWARM_PYTHON=str(_py), SWARM_PORTS=_ports)
         _launcher = str(Path(swarm_ui.__file__).resolve().parent.parent / "bin" / "theswarm.mjs")
         _first = _sp.run([_node, _launcher, _url], capture_output=True, text=True, env=_env, timeout=120)
         _app = _t / "home" / "app"
@@ -3368,7 +3379,7 @@ if _node:
               "site it came from; a file that is not the one the list names stops it with nothing written and nothing started; and only https, or this machine, "
               "is fetched from",
               _first.returncode == 0 and _got == _files and "each checked (version v1)" in _first.stdout
-              and re.search(r"STARTED \S+/ui/swarm_ui\.py --port (8787|8788|8789) --root \S+ --site " + re.escape(_url), _first.stdout) is not None
+              and re.search(r"STARTED \S+/ui/swarm_ui\.py --port (%s) --root \S+ --site " % _ports.replace(",", "|") + re.escape(_url), _first.stdout) is not None
               and _second.returncode != 0 and "does not match the site's own list" in _second.stderr and "STARTED" not in _second.stdout
               and not (_app / "ui" / "swarm_ui.py").exists()
               and _third.returncode != 0 and "only fetched over https" in _third.stderr,
